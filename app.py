@@ -48,7 +48,7 @@ def chat():
     msg = request.json.get("message","")
     try:
         comp = client.chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model="llama-3.3-70b-versatile",
             messages=[
                 {"role":"system","content":"Kamu adalah AraNet-ai, asisten cerdas buatan Enalcool dari Palopo. Jawab dengan ramah, bahasa Indonesia, singkat dan membantu."},
                 {"role":"user","content":msg}
