@@ -73,7 +73,7 @@ Di link tersebut Kakak bisa:
 ✅ Lihat jumlah tagihan
 ✅ Lakukan pembayaran langsung
 
-Cukup buka link nya, masukkan ID Pelanggan Kakak ya.
+Cukup buka link nya, masukkan ID Pelanggan dan Password nya adalah nama User Kakak ya yg ada di tagihan.
 
 Jika kesulitan buka link, kirim ID Pelanggan nya, nanti ARA bantu cek.
 
