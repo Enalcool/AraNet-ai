@@ -70,7 +70,6 @@ Ketik *0* atau *MENU* untuk kembali ke menu awal."""
         elif text_clean == "2":
             reply = """Baik Kak, maaf atas kendalanya 🙏
 
-Sebelum restart, coba ARA tanya dulu ya:
 
 *Apakah ada LAMPU MERAH yang menyala di modem Kak?* 🔴
 
