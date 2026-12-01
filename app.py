@@ -79,7 +79,7 @@ Di link tersebut Kakak bisa:
 ✅ Lihat jumlah tagihan
 ✅ Lakukan pembayaran langsung
 
-Cukup buka link nya, masukkan ID Pelanggan Kakak ya.
+Cukup buka link: https://wiku.app/member/223825251, masukkan ID Pelanggan Kakak atau klik Linkg yg ada pada pesan tagihan ya.
 
 Jika kesulitan buka link, kirim *ID Pelanggan* nya, nanti ARA bantu cek.
 
