@@ -15,7 +15,7 @@ by PT. Nurul Nisyah Network 🙏
 Ada yang bisa ARA bantu?
 
 *Ketik angka:*
-1️⃣ Cek Tagihan
+1️⃣ Cek Tagihan & Bayar
 2️⃣ Lapor Gangguan / Lemot
 3️⃣ Info Pasang Baru
 4️⃣ Bicara dengan CS
@@ -23,15 +23,13 @@ Ada yang bisa ARA bantu?
 Balas angka nya ya Kak!"""
 
 def is_bot_active():
-    # WITA = Asia/Makassar UTC+8
     now = datetime.now(ZoneInfo("Asia/Makassar"))
     hour = now.hour
-    # Aktif 22,23,0,1,2,3,4,5
-    return hour >= 22 or hour < 6
+    return hour >= 22 or hour < 7
 
 @app.route('/')
 def home():
-    return "<h1>AraNet AI Menu Active (22:00-08:00 WITA) ✅</h1>"
+    return "<h1>AraNet AI Active 22:00-07:00 WITA ✅</h1>"
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -39,7 +37,6 @@ def webhook():
         return request.args.get('hub.challenge') or request.args.get('challenge') or "ok", 200
     try:
         data = request.get_json(force=True)
-        print(f"WEBHOOK: {data}")
         phone = None
         text = None
         if isinstance(data, dict) and 'data' in data:
@@ -53,10 +50,8 @@ def webhook():
         if not phone or not text:
             return jsonify({"status":"ok"}), 200
 
-        # CEK JAM AKTIF
         if not is_bot_active():
-            print("BOT OFF - Jam kerja admin, tidak balas")
-            # Bot tidak balas, biarkan admin yang handle manual
+            print("BOT OFF - Diluar jam 22-07")
             return jsonify({"status":"off-hours"}), 200
 
         text_clean = str(text).strip().lower()
@@ -67,20 +62,22 @@ def webhook():
             reply = MENU_UTAMA
 
         elif text_clean == "1":
-            reply = """Untuk cek tagihan Kak 📄
+            reply = """Untuk cek tagihan & bayar Kak 📄
 
-Silakan cek *pesan tagihan* yang dikirim otomatis oleh *Billing System AraNet* setiap awal bulan ya Kak.
+Silakan cek langsung di link resmi pembayaran AraNet ya Kak:
 
-Di dalam pesan tersebut sudah ada:
-✅ Jumlah tagihan
-✅ Tanggal jatuh tempo
-✅ *Tautan/link* untuk melihat rincian & cara bayar
+https://wiku.app/member/223825251
 
-Coba Kakak scroll chat ke atas, cari pesan dari AraNet Billing.
+Di link tersebut Kakak bisa:
+✅ Cek status pembayaran
+✅ Lihat jumlah tagihan
+✅ Lakukan pembayaran langsung
 
-Jika tidak ketemu pesan tagihannya, kirim *ID Pelanggan* nya ya Kak.
+Cukup buka link nya, masukkan ID Pelanggan Kakak ya.
 
-Ketik *0* atau *MENU* untuk kembali ke menu awal."""
+Jika kesulitan buka link, kirim ID Pelanggan nya, nanti ARA bantu cek.
+
+Ketik 0 atau MENU untuk kembali ke menu awal."""
 
         elif text_clean == "2":
             reply = """Baik Kak, maaf atas kendalanya 🙏
@@ -95,8 +92,7 @@ Cek lampu yang tulisan *LOS / PON* ya Kak.
 ⛔ JANGAN di restart dulu Kak!
 Itu tandanya ada *kabel yang putus / terputus*.
 Harus langsung ditangani Teknisi.
-
-Ketik *TEKNISI* / kirim alamat lengkap, nanti ARA teruskan ke Teknisi.
+Ketik *TEKNISI* / kirim alamat lengkap ya Kak.
 
 *JIKA TIDAK ADA LAMPU MERAH:*
 Silakan restart modem:
@@ -105,7 +101,7 @@ Silakan restart modem:
 3️⃣ *Colok kembali*
 4️⃣ Tunggu sampai lampu *Internet* nyala hijau
 
-Ketik *0* atau *MENU* untuk kembali."""
+Ketik 0 atau MENU untuk kembali."""
 
         elif text_clean == "3":
             reply = """Untuk pasang baru AraNet Kak 📶
@@ -114,22 +110,22 @@ Boleh kirim:
 - Shareloc
 Nanti tim cek coverage dulu ya.
 
-Ketik *0* atau *MENU* untuk kembali."""
+Ketik 0 atau MENU untuk kembali."""
 
         elif text_clean == "4":
             reply = """Baik Kak, akan ARA hubungkan ke CS kami 🙏
-Jam kerja CS: 08.00-21.00 WITA
 
-Silakan tunggu, admin kami akan segera merespon besok pagi ya Kak (saat ini malam).
+Saat ini ARA jaga malam (22.00-07.00).
+Admin/CS akan merespon jam 08.00 WITA ya Kak.
 
-Ketik *0* atau *MENU* untuk kembali."""
+Ketik 0 atau MENU untuk kembali."""
 
         else:
-            reply = """Halo Kak, ini *ARA Bot Malam* 🙏 (22.00-08.00 WITA)
+            reply = """Halo Kak, ini *ARA Bot Malam* 🙏 (22.00-07.00 WITA)
 
 Untuk pertanyaan tersebut, akan ARA catat. Admin/CS kami akan merespon pagi jam 08.00 ya Kak.
 
-Atau ketik *MENU* untuk lihat pilihan layanan."""
+Atau ketik MENU untuk lihat pilihan layanan."""
 
         url = "https://chat.api.co.id/api/v1/public/messages/send"
         headers = {"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
