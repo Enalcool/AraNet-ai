@@ -25,7 +25,7 @@ Balas angka nya ya Kak!"""
 def is_bot_active():
     now = datetime.now(ZoneInfo("Asia/Makassar"))
     hour = now.hour
-    return hour >= 22 or hour < 7
+    return hour >= 22 or hour < 8
 
 @app.route('/')
 def home():
