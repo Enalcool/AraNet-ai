@@ -6,101 +6,97 @@ import os
 app = Flask(__name__)
 client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 
-# --- CONFIG WA ---
-VERIFY_TOKEN = "aranet123"
-WIKU_WEBHOOK = "https://api.wiku.app/wa/webhook"
-WHATSAPP_TOKEN = os.environ.get("WHATSAPP_TOKEN")
-PHONE_NUMBER_ID = os.environ.get("PHONE_NUMBER_ID")
+# --- CONFIG BARU API.CO.ID ---
+API_CO_KEY = os.environ.get("API_CO_ID_KEY")  # Nanti kita isi di Render
+API_CO_URL = "https://chat.api.co.id/api/v1/public/messages/send"
 
 HTML = """
 <!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AraNet AI</title>
-<style>
-body{margin:0;font-family:Arial;background:#111;color:white;display:flex;flex-direction:column;height:100vh}
-.top{padding:15px;text-align:center;background:black;border-bottom:1px solid #333;font-weight:bold}
-#box{flex:1;overflow-y:auto;padding:15px;display:flex;flex-direction:column;gap:10px}
-.bubble{padding:10px 15px;border-radius:15px;max-width:80%;line-height:1.4}
-.me{background:#0b93f6;align-self:flex-end}
-.ai{background:#262626;align-self:flex-start}
-.bottom{display:flex;padding:10px;background:#000;gap:10px}
-input{flex:1;padding:12px;border-radius:20px;border:none;background:#222;color:white}
-button{padding:12px 18px;border-radius:20px;border:none;background:#0b93f6;color:white;font-weight:bold}
-</style></head><body>
-<div class="top">AraNet AI - by Enalcool</div>
-<div id="box"><div class="bubble ai">Halo Marwah! Aku AraNet sudah jadi! Tanya apa aja, atau hubungkan ke WA.</div></div>
-<div class="bottom"><input id="inp" placeholder="Ketik pesan..."><button onclick="send()">Kirim</button></div>
-<script>
-async function send(){
- let i=document.getElementById('inp'); let t=i.value; if(!t)return;
- let b=document.getElementById('box');
- b.innerHTML+=`<div class="bubble me">${t}</div>`; i.value='';
- let r=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t})});
- let d=await r.json();
- b.innerHTML+=`<div class="bubble ai">${d.reply}</div>`; b.scrollTop=b.scrollHeight;
-}
-</script></body></html>
+<title>AraNet AI</title></head>
+<body><h1>AraNet AI Active ✅</h1><p>Webhook ready</p></body></html>
 """
 
-def tanya_aranet(pesan):
-    try:
-        chat = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[
-                {"role":"system","content":"Kamu adalah AraNet AI, asisten CS untuk ISP / RT/RW Net bernama Enalcool di Palopo. Jawab ramah, singkat, bahasa Indonesia. Kalau ada yang tanya tagihan, minta ID pelanggan atau nomor WA."},
-                {"role":"user","content": pesan}
-            ]
-        )
-        return chat.choices[0].message.content
-    except Exception as e:
-        return f"Maaf ada gangguan AI: {e}"
-
-@app.route("/")
+@app.route('/')
 def home():
     return HTML
 
-@app.route("/chat", methods=["POST"])
-def chat():
-    msg = request.json.get("message","")
-    return jsonify({"reply": tanya_aranet(msg)})
-
-# --- WEBHOOK WA UNTUK WIKU + AI ---
-@app.route("/webhook", methods=["GET","POST"])
+@app.route('/webhook', methods=['GET', 'POST'])
 def webhook():
-    if request.method == "GET":
-        if request.args.get("hub.verify_token") == VERIFY_TOKEN:
-            return request.args.get("hub.challenge")
-        return "Token salah", 403
+    if request.method == 'GET':
+        # Untuk verifikasi awal Api.co.id
+        return request.args.get('hub.challenge') or request.args.get('challenge') or "ok", 200
 
-    data = request.get_json()
-    # 1. Teruskan ke Wiku dulu biar billing tetap jalan
+    # POST - Ada pesan masuk
     try:
-        requests.post(WIKU_WEBHOOK, json=data, timeout=5)
-    except:
-        pass
+        data = request.get_json(force=True)
+        print("WEBHOOK DATA:", data) # Biar kelihatan di Logs Render
 
-    # 2. Jawab pakai AI kalau bukan keyword billing
-    try:
-        value = data['entry'][0]['changes'][0]['value']
-        if 'messages' in value:
-            msg_obj = value['messages'][0]
-            from_number = msg_obj['from']
-            text = msg_obj['text']['body'].lower()
+        # --- Coba ambil nomor & pesan dari format Api.co.id ---
+        phone = None
+        text = None
 
-            # Kalau keyword billing, biar Wiku yang jawab, kita skip
-            billing_keywords = ["cek tagihan", "tagihan", "invoice", "bayar", "info"]
-            if any(k in text for k in billing_keywords):
-                return "OK", 200
+        # Format 1: Api.co.id terbaru
+        if isinstance(data, dict):
+            # Contoh: {"phone_number": "62...", "message": "halo", "from": "..."}
+            phone = data.get("from") or data.get("phone_number") or data.get("sender") or data.get("wa_id")
+            text = data.get("text") or data.get("message") or data.get("body")
 
-            balasan = tanya_aranet(msg_obj['text']['body'])
-            # Kirim balik ke WA
-            url = f"https://graph.facebook.com/v19.0/{PHONE_NUMBER_ID}/messages"
-            headers = {"Authorization": f"Bearer {WHATSAPP_TOKEN}", "Content-Type": "application/json"}
-            body = {"messaging_product":"whatsapp","to":from_number,"type":"text","text":{"body":balasan}}
-            requests.post(url, json=body, headers=headers)
+            # Format Meta / WABA (object -> entry -> changes)
+            if not phone and "entry" in data:
+                try:
+                    entry = data["entry"][0]["changes"][0]["value"]
+                    phone = entry["messages"][0]["from"]
+                    text = entry["messages"][0]["text"]["body"]
+                except:
+                    pass
+            
+            # Format Api.co.id chat
+            if "data" in data and isinstance(data["data"], dict):
+                d = data["data"]
+                phone = d.get("from") or phone
+                text = d.get("message") or text
+
+        if not phone or not text:
+            print("Gagal parse, data tidak lengkap")
+            return jsonify({"status":"ok"}), 200
+
+        print(f"Pesan dari {phone}: {text}")
+
+        # --- PANGGIL AI GROQ ---
+        ai_reply = "Halo Kak! Saya AraNet AI, ada yang bisa saya bantu? 🙏"
+        try:
+            chat = client.chat.completions.create(
+                model="llama3-8b-8192",
+                messages=[
+                    {"role":"system","content":"Kamu adalah customer service AraNet AI, ramah, singkat, membantu jualan internet."},
+                    {"role":"user","content": text}
+                ],
+                max_tokens=200
+            )
+            ai_reply = chat.choices[0].message.content
+        except Exception as e:
+            print("Groq Error:", e)
+
+        # --- KIRIM BALASAN LEWAT API.CO.ID ---
+        headers = {
+            "Authorization": f"Bearer {API_CO_KEY}",
+            "Content-Type": "application/json"
+        }
+        payload = {
+            "phone_number": phone,
+            "channel": "whatsapp",
+            "message_type": "text",
+            "content": ai_reply
+        }
+        print("Kirim payload:", payload)
+        r = requests.post(API_CO_URL, headers=headers, json=payload, timeout=15)
+        print("Hasil kirim:", r.status_code, r.text)
+
     except Exception as e:
-        print(e)
-    return "OK", 200
+        print("ERROR webhook:", e)
+
+    return jsonify({"status":"ok"}), 200
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)
+    app.run()
