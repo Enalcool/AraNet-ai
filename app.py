@@ -2,6 +2,8 @@ from flask import Flask, request, jsonify
 from groq import Groq
 import requests
 import os
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 app = Flask(__name__)
 client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
@@ -20,9 +22,16 @@ Ada yang bisa ARA bantu?
 
 Balas angka nya ya Kak!"""
 
+def is_bot_active():
+    # WITA = Asia/Makassar UTC+8
+    now = datetime.now(ZoneInfo("Asia/Makassar"))
+    hour = now.hour
+    # Aktif 22,23,0,1,2,3,4,5
+    return hour >= 22 or hour < 6
+
 @app.route('/')
 def home():
-    return "<h1>AraNet AI Menu Active ✅</h1>"
+    return "<h1>AraNet AI Menu Active (22:00-06:00 WITA) ✅</h1>"
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -43,6 +52,12 @@ def webhook():
                 text = d.get('content') or txt_obj
         if not phone or not text:
             return jsonify({"status":"ok"}), 200
+
+        # CEK JAM AKTIF
+        if not is_bot_active():
+            print("BOT OFF - Jam kerja admin, tidak balas")
+            # Bot tidak balas, biarkan admin yang handle manual
+            return jsonify({"status":"off-hours"}), 200
 
         text_clean = str(text).strip().lower()
         print(f"PARSE -> {phone}: {text_clean}")
@@ -70,6 +85,7 @@ Ketik *0* atau *MENU* untuk kembali ke menu awal."""
         elif text_clean == "2":
             reply = """Baik Kak, maaf atas kendalanya 🙏
 
+Sebelum restart, coba ARA tanya dulu ya:
 
 *Apakah ada LAMPU MERAH yang menyala di modem Kak?* 🔴
 
@@ -94,7 +110,7 @@ Ketik *0* atau *MENU* untuk kembali."""
         elif text_clean == "3":
             reply = """Untuk pasang baru AraNet Kak 📶
 Boleh kirim:
-- Alamat lengkap + Foto Rumah
+- Alamat lengkap + Patokan
 - Shareloc
 Nanti tim cek coverage dulu ya.
 
@@ -104,16 +120,14 @@ Ketik *0* atau *MENU* untuk kembali."""
             reply = """Baik Kak, akan ARA hubungkan ke CS kami 🙏
 Jam kerja CS: 08.00-21.00 WITA
 
-Silakan tunggu, admin kami akan segera merespon."""
+Silakan tunggu, admin kami akan segera merespon besok pagi ya Kak (saat ini malam).
+
+Ketik *0* atau *MENU* untuk kembali."""
 
         else:
-            reply = """Baik Kak 🙏
+            reply = """Halo Kak, ini *ARA Bot Malam* 🙏 (22.00-06.00 WITA)
 
-Untuk pertanyaan tersebut, akan ARA hubungkan langsung ke admin / CS kami ya.
-
-Mohon ditunggu, admin akan segera merespon.
-
-Jam kerja: 08.00-21.00 WITA
+Untuk pertanyaan tersebut, akan ARA catat. Admin/CS kami akan merespon pagi jam 08.00 ya Kak.
 
 Atau ketik *MENU* untuk lihat pilihan layanan."""
 
