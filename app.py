@@ -7,11 +7,9 @@ app = Flask(__name__)
 client = Groq(api_key=os.environ.get("GROQ_API_KEY"))
 API_CO_KEY = os.environ.get("API_CO_ID_KEY")
 
-HTML = "<h1>AraNet AI Active ✅ - Fixed Parser</h1>"
-
 @app.route('/')
 def home():
-    return HTML
+    return "<h1>AraNet AI Active ✅ Final Fix</h1>"
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -20,87 +18,76 @@ def webhook():
 
     try:
         data = request.get_json(force=True)
-        print(f"WEBHOOK DATA: {data}")
+        print(f"WEBHOOK: {data}")
 
-        # --- PARSER BARU SESUAI FOTO KAMU ---
         phone = None
         text = None
 
-        if isinstance(data, dict):
-            # Format Api.co.id v2
-            if 'data' in data and isinstance(data['data'], dict):
-                d = data['data']
-                phone = d.get('customer_phone') or d.get('from') or d.get('customer_phone')
+        # Parse format Api.co.id v2 - sesuai log kamu
+        if isinstance(data, dict) and 'data' in data:
+            d = data['data']
+            phone = d.get('customer_phone') or d.get('from')
+            # content bisa string atau object
+            content = d.get('content')
+            txt_obj = d.get('text')
+            
+            if isinstance(txt_obj, dict):
+                text = txt_obj.get('body') or txt_obj.get('text')
+            elif isinstance(content, str):
+                text = content
+            else:
                 text = d.get('content') or d.get('text')
-                if isinstance(text, dict):
-                    text = text.get('body') or text.get('content')
-                if isinstance(d.get('text'), dict):
-                    text = d.get('text', {}).get('body') or text
 
-            # Fallback format lain
-            if not phone:
-                phone = data.get('from') or data.get('customer_phone')
-            if not text:
-                text = data.get('content') or data.get('text') or data.get('message')
+            # Fallback untuk format text: {'body': 'Halo'}
+            if not text and isinstance(d.get('text'), dict):
+                text = d['text'].get('body')
 
-        print(f"HASIL PARSE -> phone: {phone}, text: {text}")
+        # Fallback lain
+        if not phone:
+            phone = data.get('from') or data.get('customer_phone')
+        if not text:
+            text = data.get('content') or data.get('text') or data.get('message')
+
+        print(f"PARSE -> Phone: {phone} | Text: {text}")
 
         if not phone or not text:
-            print("Gagal parse, data tidak lengkap")
-            return jsonify({"status":"ok"}), 200
+            return jsonify({"status":"ok, but no parse"}), 200
 
-        # --- AI REPLY ---
-        ai_reply = "Halo Kak! Saya AraNet AI 🙏 Ada yang bisa dibantu soal internet AraNet?"
+        # AI Reply
+        ai_text = "Halo Kak! Saya AraNet AI 🙏 Paket internet 50rb/bulan, butuh bantuan?"
         try:
-            chat = client.chat.completions.create(
+            completion = client.chat.completions.create(
                 model="llama3-8b-8192",
                 messages=[
-                    {"role":"system","content":"Kamu CS AraNet AI, provider wifi di Enrekang. Ramah, singkat, pakai bahasa Indonesia, bantu jualan."},
+                    {"role":"system","content":"Kamu adalah CS AraNet AI, provider wifi di Enrekang, Sulawesi Selatan. Ramah, singkat, jualan paket wifi, bahasa Indonesia santai."},
                     {"role":"user","content": str(text)}
                 ],
-                max_tokens=250
+                max_tokens=300
             )
-            ai_reply = chat.choices[0].message.content
+            ai_text = completion.choices[0].message.content
         except Exception as e:
-            print(f"Groq Error: {e}")
+            print(f"Groq error: {e}")
 
-        print(f"Kirim balik ke {phone}: {ai_reply}")
+        print(f"KIRIM BALIK -> {phone}: {ai_text}")
 
-        # --- KIRIM VIA API.CO.ID ---
-        # Coba 2 endpoint yang mungkin
+        # KIRIM SESUAI DOKS RESMI API.CO.ID
+        url = "https://chat.api.co.id/api/v1/public/messages/send"
         headers = {
             "Authorization": f"Bearer {API_CO_KEY}",
-            "Content-Type": "application/json",
-            "Accept": "application/json"
+            "Content-Type": "application/json"
         }
-        
-        # Endpoint 1 - yang di docs baru
-        payloads_to_try = [
-            {
-                "url": "https://api.co.id/api/v1/whatsapp/send",
-                "payload": {"phone": phone, "message": ai_reply, "type": "text"}
-            },
-            {
-                "url": "https://chat.api.co.id/api/v1/public/messages/send",
-                "payload": {"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": ai_reply}
-            },
-            {
-                "url": "https://crm.api.co.id/api/whatsapp/send",
-                "payload": {"to": phone, "text": ai_reply}
-            }
-        ]
+        payload = {
+            "phone_number": phone,
+            "channel": "whatsapp",
+            "message_type": "text",
+            "content": ai_text[:4000]
+        }
 
-        for attempt in payloads_to_try:
-            try:
-                r = requests.post(attempt["url"], headers=headers, json=attempt["payload"], timeout=15)
-                print(f"Coba {attempt['url']} -> {r.status_code} {r.text[:300]}")
-                if r.status_code in [200,201]:
-                    break
-            except Exception as e:
-                print(f"Gagal {attempt['url']}: {e}")
+        r = requests.post(url, headers=headers, json=payload, timeout=20)
+        print(f"RESULT SEND: {r.status_code} - {r.text[:500]}")
 
     except Exception as e:
-        print(f"ERROR webhook: {e}")
+        print(f"ERROR: {e}")
 
     return jsonify({"status":"ok"}), 200
 
