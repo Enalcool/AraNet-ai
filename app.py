@@ -70,20 +70,32 @@ Ketik *0* atau *MENU* untuk kembali ke menu awal."""
         elif text_clean == "2":
             reply = """Baik Kak, maaf atas kendalanya 🙏
 
-Coba restart modem dulu ya Kak:
+Sebelum restart, coba ARA tanya dulu ya:
+
+*Apakah ada LAMPU MERAH yang menyala di modem Kak?* 🔴
+
+Cek lampu yang tulisan *LOS / PON* ya Kak.
+
+*JIKA ADA LAMPU MERAH:*
+⛔ JANGAN di restart dulu Kak!
+Itu tandanya ada *kabel yang putus / terputus*.
+Harus langsung ditangani Teknisi.
+
+Ketik *TEKNISI* / kirim alamat lengkap, nanti ARA teruskan ke Teknisi.
+
+*JIKA TIDAK ADA LAMPU MERAH:*
+Silakan restart modem:
 1️⃣ *Cabut adaptor / colokan hitam* di belakang modem
 2️⃣ Tunggu 10 detik
 3️⃣ *Colok kembali*
 4️⃣ Tunggu sampai lampu *Internet* nyala hijau
-
-Kalau masih lemot, info alamat lengkapnya ya Kak.
 
 Ketik *0* atau *MENU* untuk kembali."""
 
         elif text_clean == "3":
             reply = """Untuk pasang baru AraNet Kak 📶
 Boleh kirim:
-- Alamat lengkap + Patokan
+- Alamat lengkap + Foto Rumah
 - Shareloc
 Nanti tim cek coverage dulu ya.
 
@@ -96,7 +108,6 @@ Jam kerja CS: 08.00-21.00 WITA
 Silakan tunggu, admin kami akan segera merespon."""
 
         else:
-            # JIKA TIDAK KETIK ANGKA, LANGSUNG KE ADMIN
             reply = """Baik Kak 🙏
 
 Untuk pertanyaan tersebut, akan ARA hubungkan langsung ke admin / CS kami ya.
