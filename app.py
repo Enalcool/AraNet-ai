@@ -74,11 +74,11 @@ Coba restart modem dulu ya Kak, caranya:
 1️⃣ *Cabut adaptor / colokan hitam* di belakang modem
 2️⃣ Tunggu 10 detik
 3️⃣ *Colok kembali*
-4️⃣ Tunggu sampai lampu *Internet* nyala hijau
+4️⃣ Tunggu sampai lampu *Internet* nyala hijau 
 
 Setelah itu coba internetnya lagi.
 
-Kalau masih lemot, boleh info alamat lengkapnya Kak.
+Kalau masih lemot, Segera Telpon Admin.
 
 Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
@@ -86,7 +86,7 @@ Ketik *0* atau *MENU* untuk kembali ke menu awal."""
             reply = """Untuk pasang baru AraNet Kak 📶
 Boleh kirim:
 - Alamat lengkap + Foto Rumah
-- Shareloc
+- Bagikan Lokasi 
 Nanti tim cek coverage dulu ya.
 
 Ketik *0* atau *MENU* untuk kembali ke menu awal."""
