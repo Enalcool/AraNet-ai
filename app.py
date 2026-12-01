@@ -31,7 +31,7 @@ def is_bot_active():
 
 @app.route('/')
 def home():
-    return "<h1>AraNet AI Menu Active (22:00-06:00 WITA) ✅</h1>"
+    return "<h1>AraNet AI Menu Active (22:00-08:00 WITA) ✅</h1>"
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -125,7 +125,7 @@ Silakan tunggu, admin kami akan segera merespon besok pagi ya Kak (saat ini mala
 Ketik *0* atau *MENU* untuk kembali."""
 
         else:
-            reply = """Halo Kak, ini *ARA Bot Malam* 🙏 (22.00-06.00 WITA)
+            reply = """Halo Kak, ini *ARA Bot Malam* 🙏 (22.00-08.00 WITA)
 
 Untuk pertanyaan tersebut, akan ARA catat. Admin/CS kami akan merespon pagi jam 08.00 ya Kak.
 
