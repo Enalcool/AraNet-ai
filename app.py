@@ -63,54 +63,49 @@ Di dalam pesan tersebut sudah ada:
 
 Coba Kakak scroll chat ke atas, cari pesan dari AraNet Billing.
 
-Jika tidak ketemu pesan tagihannya, kirim *ID Pelanggan* nya ya Kak, nanti ARA bantu cek.
+Jika tidak ketemu pesan tagihannya, kirim *ID Pelanggan* nya ya Kak.
 
 Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
         elif text_clean == "2":
-            reply = """Baik Kak, maaf atas kendalanya 🙏 Internet lemot ya?
+            reply = """Baik Kak, maaf atas kendalanya 🙏
 
-Coba restart modem dulu ya Kak, caranya:
+Coba restart modem dulu ya Kak:
 1️⃣ *Cabut adaptor / colokan hitam* di belakang modem
 2️⃣ Tunggu 10 detik
 3️⃣ *Colok kembali*
-4️⃣ Tunggu sampai lampu *Internet* nyala hijau 
+4️⃣ Tunggu sampai lampu *Internet* nyala hijau
 
-Setelah itu coba internetnya lagi.
+Kalau masih lemot, info alamat lengkapnya ya Kak.
 
-Kalau masih lemot, Segera Telpon Admin.
-
-Ketik *0* atau *MENU* untuk kembali ke menu awal."""
+Ketik *0* atau *MENU* untuk kembali."""
 
         elif text_clean == "3":
             reply = """Untuk pasang baru AraNet Kak 📶
 Boleh kirim:
-- Alamat lengkap + Foto Rumah
-- Bagikan Lokasi 
+- Alamat lengkap + Patokan
+- Shareloc
 Nanti tim cek coverage dulu ya.
 
-Ketik *0* atau *MENU* untuk kembali ke menu awal."""
+Ketik *0* atau *MENU* untuk kembali."""
 
         elif text_clean == "4":
-            reply = """Baik Kak, akan ARA hubungkan ke CS kami.
+            reply = """Baik Kak, akan ARA hubungkan ke CS kami 🙏
 Jam kerja CS: 08.00-21.00 WITA
 
-Ketik *0* atau *MENU* untuk kembali ke menu awal."""
+Silakan tunggu, admin kami akan segera merespon."""
 
         else:
-            try:
-                completion = client.chat.completions.create(
-                    model="llama3-8b-8192",
-                    messages=[
-                        {"role":"system","content":"Kamu ARA, CS AraNet PT Nurul Nisyah Network. Ramah, singkat 1-2 kalimat, pakai Kak. Jangan ngarang harga/paket."},
-                        {"role":"user","content": str(text)}
-                    ],
-                    max_tokens=200
-                )
-                reply = completion.choices[0].message.content + "\n\nKetik *0* atau *MENU* untuk kembali."
-            except Exception as e:
-                print(f"Groq error {e}")
-                reply = MENU_UTAMA
+            # JIKA TIDAK KETIK ANGKA, LANGSUNG KE ADMIN
+            reply = """Baik Kak 🙏
+
+Untuk pertanyaan tersebut, akan ARA hubungkan langsung ke admin / CS kami ya.
+
+Mohon ditunggu, admin akan segera merespon.
+
+Jam kerja: 08.00-21.00 WITA
+
+Atau ketik *MENU* untuk lihat pilihan layanan."""
 
         url = "https://chat.api.co.id/api/v1/public/messages/send"
         headers = {"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
