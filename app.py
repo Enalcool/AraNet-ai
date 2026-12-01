@@ -48,11 +48,24 @@ def webhook():
         print(f"PARSE -> {phone}: {text_clean}")
         reply = ""
 
-        if text_clean in ["halo", "hello", "hi", "hai", "pagi", "siang", "malam", "menu", "start", "ara"]:
+        if text_clean in ["halo", "hello", "hi", "hai", "pagi", "siang", "malam", "menu", "start", "ara", "0", "kembali"]:
             reply = MENU_UTAMA
 
         elif text_clean == "1":
-            reply = "Siap Kak! Untuk cek tagihan, boleh kirim *ID Pelanggan 12 digit* nya? Contoh: 7310324811\nNanti ARA cek kan statusnya 🙏"
+            reply = """Untuk cek tagihan Kak 📄
+
+Silakan cek *pesan tagihan* yang dikirim otomatis oleh *Billing System AraNet* setiap awal bulan ya Kak.
+
+Di dalam pesan tersebut sudah ada:
+✅ Jumlah tagihan
+✅ Tanggal jatuh tempo
+✅ *Tautan/link* untuk melihat rincian & cara bayar
+
+Coba Kakak scroll chat ke atas, cari pesan dari AraNet Billing.
+
+Jika tidak ketemu pesan tagihannya, kirim *ID Pelanggan* nya ya Kak, nanti ARA bantu cek.
+
+Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
         elif text_clean == "2":
             reply = """Baik Kak, maaf atas kendalanya 🙏 Internet lemot ya?
@@ -65,29 +78,36 @@ Coba restart modem dulu ya Kak, caranya:
 
 Setelah itu coba internetnya lagi.
 
-Kalau masih lemot, boleh info:
-- Alamat lengkap Kak
-- Lampu modem yang nyala apa saja?
+Kalau masih lemot, boleh info alamat lengkapnya Kak.
 
-Biar ARA teruskan ke teknisi langsung."""
+Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
         elif text_clean == "3":
-            reply = "Untuk pasang baru AraNet Kak 📶\nBoleh kirim:\n- Alamat lengkap + Patokan\n- Shareloc\nNanti tim cek coverage dulu ya."
+            reply = """Untuk pasang baru AraNet Kak 📶
+Boleh kirim:
+- Alamat lengkap + Patokan
+- Shareloc
+Nanti tim cek coverage dulu ya.
+
+Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
         elif text_clean == "4":
-            reply = "Baik Kak, akan ARA hubungkan ke CS kami.\nJam kerja CS: 08.00-21.00 WITA\nSilakan hubungi admin kami ya Kak."
+            reply = """Baik Kak, akan ARA hubungkan ke CS kami.
+Jam kerja CS: 08.00-21.00 WITA
+
+Ketik *0* atau *MENU* untuk kembali ke menu awal."""
 
         else:
             try:
                 completion = client.chat.completions.create(
                     model="llama3-8b-8192",
                     messages=[
-                        {"role":"system","content":"Kamu ARA, CS AraNet PT Nurul Nisyah Network. Ramah, singkat 1-2 kalimat, pakai Kak. Jangan ngarang harga/paket. Kalau tidak tau jawab: 'Boleh info ID Pelanggannya Kak?'. Tugas: bantu cek tagihan, gangguan, pasang baru."},
+                        {"role":"system","content":"Kamu ARA, CS AraNet PT Nurul Nisyah Network. Ramah, singkat 1-2 kalimat, pakai Kak. Jangan ngarang harga/paket."},
                         {"role":"user","content": str(text)}
                     ],
                     max_tokens=200
                 )
-                reply = completion.choices[0].message.content + "\n\nKetik *MENU* untuk pilihan lain."
+                reply = completion.choices[0].message.content + "\n\nKetik *0* atau *MENU* untuk kembali."
             except Exception as e:
                 print(f"Groq error {e}")
                 reply = MENU_UTAMA
