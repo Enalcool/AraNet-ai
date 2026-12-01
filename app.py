@@ -158,7 +158,7 @@ Ketik 0 atau MENU untuk kembali."""
         elif text_clean == "3":
             reply = """Untuk pasang baru AraNet Kak 📶
 Boleh kirim:
-- Alamat lengkap + Patokan
+- Alamat lengkap + Foto Rumah
 - Shareloc
 Nanti tim cek coverage dulu ya.
 Ketik 0 atau MENU untuk kembali."""
