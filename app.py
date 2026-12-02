@@ -29,28 +29,17 @@ ARANET_KEYWORDS = ["tagihan","wiku","aranet","pasang baru","coverage","tercover"
 
 DISCLAIMER = "\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 
-# === FUNGSI BARU: DETEKSI TYPO HUAWEI ===
 def is_huawei_fuzzy(pesan):
-    """Deteksi huawei walau typo: huawai, huwai, hauwei, huwaei, hawuei, huawe"""
     p = pesan.lower()
-    # Kata kunci yang mendekati huawei
     typos = ["huawei","huawai","huwai","hauwei","huwaei","hawuei","huawe","huaw","huwai","hg8145","hg8245","5v5"]
     for typo in typos:
-        if typo in p:
-            return True
-    
-    # Cek dengan difflib untuk kata yang mirip huawei
+        if typo in p: return True
     words = re.findall(r"[a-z0-9]+", p)
     for w in words:
         if len(w) >= 4:
-            # Jika mirip huawei dengan jarak dekat
             matches = get_close_matches(w, ["huawei"], n=1, cutoff=0.7)
-            if matches:
-                print(f"TYPO DETECTED: {w} -> huawei")
-                return True
-            # Jika mengandung hua + wei/wai
-            if "hua" in w and ("wei" in w or "wai" in w or "wey" in w):
-                return True
+            if matches: return True
+            if "hua" in w and ("wei" in w or "wai" in w or "wey" in w): return True
     return False
 
 def is_non_huawei(pesan):
@@ -104,7 +93,6 @@ def tanya_ai(phone, pesan_customer):
     if is_wifi_related(pesan_customer) and len(pesan_customer) > 5:
         save_learning(pesan_customer, get_kategori(pesan_customer))
 
-    # === LAMPU MERAH ===
     if "lampu merah" in pc or "los merah" in pc or "pon merah" in pc or ("merah" in pc and ("menyala" in pc or "lampu" in pc or "modem" in pc or "koneksi" in pc)):
         return f"Baik Kak {nama}, kalau Wifi tidak ada koneksi & ada lampu merah LOS menyala itu berarti kabel fiber putus / sinyal hilang Kak 🙏\n\n1. Jangan tekuk kabel kuning kecil\n2. Cabut adaptor modem 10 detik, colok lagi, tunggu 2 menit\n3. Kalau masih merah, kirim ID Pelanggan + Foto modem + Shareloc ya, teknisi cek segera.{DISCLAIMER}"
 
@@ -112,12 +100,10 @@ def tanya_ai(phone, pesan_customer):
         if len(pc) < 25:
             return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?{DISCLAIMER}"
 
-    # === LOGIKA BARU: GANTI PASSWORD DENGAN PEMBEDAAN JELAS & TYPO ===
+    # === LOGIKA FIX: INDEX 1 TANPA NAMA ARA HOME ===
     if "paswot" in pc or "password" in pc or "pasword" in pc or "ganti sandi" in pc or "ganti nama wifi" in pc or "ganti pw" in pc:
         
-        # JIKA HUAWEI (termasuk typo huawai)
         if is_huawei_fuzzy(pc):
-            # Cek apakah typo, jika iya sebutkan dengan halus
             typo_note = ""
             if "huawai" in pc or "huwai" in pc or "hauwei" in pc:
                 typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
@@ -128,42 +114,49 @@ def tanya_ai(phone, pesan_customer):
 1. Buka browser ketik *192.168.100.1*
 2. Username: *root* (huruf kecil semua)
    Password: *root1234* (huruf kecil semua)
-3. Masuk menu *WLAN* -> *2.4G Basic Network* -> Cek *SSID Index* yang aktif (biasanya Index 2 - ARA.NET) -> Ganti *SSID Name* jika mau ganti nama wifi
-4. Masuk *2.4G Advanced Network* -> Pilih SSID yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf
-5. *Jika ada 5G*, lakukan langkah yang sama di *5G Basic Network* & *5G Advanced Network* -> Ganti juga nama & password di SSID 5G biar sama ya Kak
+3. Masuk menu *WLAN* -> *2.4G Basic Network*
+   -> Pilih *SSID Index 1* (wifi rumah) ⚠️
+   -> *JANGAN pilih yang ada tulisan ARA.NET / Index 2, karena itu layanan voucheran*
+   -> Ganti *SSID Name* jika mau ganti nama wifi rumah Kak
+4. Masuk *2.4G Advanced Network* -> Pilih *SSID Index 1* yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf
+5. *Jika ada 5G*, lakukan langkah yang sama di *5G Basic Network & 5G Advanced Network* -> Pilih *SSID Index 1* (wifi rumah 5G) -> Ganti juga nama & password di SSID 5G biar sama
 6. Klik *Apply*, modem akan restart otomatis
+
+⚠️ *PENTING: Jangan ubah yang ada tulisan ARA.NET / Index 2, itu untuk voucheran*
 
 Kalau tidak bisa login, kirim ID Pelanggan ya Kak.{DISCLAIMER}"""
 
-        # JIKA BUKAN HUAWEI
         if is_non_huawei(pc):
-            return f"""Baik Kak {nama}, karena modemnya *selain Huawei (ZTE / Fiberhome / lainnya)* begini caranya Kak 📶
+            return f"""Baik Kak {nama}, karena modemnya *selain Huawei (ZTE / Fiberhome)* begini caranya Kak 📶
 
 *Cara Ganti Password Selain Huawei:*
 1. Buka browser ketik *192.168.1.1*
 2. Username: *user* (huruf kecil semua)
    Password: *user* (huruf kecil semua)
-3. Masuk menu *Network* -> *WLAN* -> *SSID Settings* -> Ganti *SSID Name* (nama wifi)
-4. Masuk *Security* -> *WPA Passphrase / WPA PreSharedKey* -> Ganti password baru minimal 8 huruf
-5. *Jika ada 5G*, lakukan hal yang sama di pengaturan *SSID 5G* -> Ganti juga nama & password 5G dengan yang sama biar sinkron
+3. Masuk menu *Network* -> *WLAN* -> *SSID Settings*
+   -> Pilih *SSID1* (wifi rumah) ⚠️
+   -> *JANGAN ubah yang ada tulisan ARA.NET / SSID2, itu untuk voucheran*
+   -> Ganti *SSID Name*
+4. Masuk *Security* -> Pilih *SSID1* -> *WPA Passphrase* -> Ganti password baru minimal 8 huruf
+5. *Jika ada 5G*, lakukan hal yang sama di *SSID1 5G* -> Ganti juga nama & password 5G dengan yang sama
 6. Klik *Save / Apply*
+
+⚠️ *PENTING: Jangan ubah yang ada ARA.NET, itu layanan voucheran*
 
 Berhasil Kak?{DISCLAIMER}"""
 
-        # JIKA BELUM JELAS -> TANYA DULU
         return f"""Siap Kak {nama}, mau ganti password wifi ya 📶
 
 Boleh tau modemnya *Huawei* atau *selain Huawei* (ZTE / Fiberhome) Kak?
 
 Jawab:
-- Ketik *Huawei* (jika tulisannya di modem HG8145V5 / HG8245)
-- Ketik *Bukan Huawei* (jika modemnya ZTE / Fiberhome / lainnya)
+- Ketik *Huawei* (HG8145V5 / HG8245)
+- Ketik *Bukan Huawei* (ZTE / Fiberhome)
 
-Biar ARA jelaskan sesuai modemnya ya Kak, karena beda IP & password loginnya 🙏
+Biar ARA jelaskan sesuai modemnya ya Kak 🙏
 
 *(Tidak apa jika salah ketik seperti "huawai", ARA tetap paham kok 😉)*{DISCLAIMER}"""
 
-    # JAWABAN LANGSUNG JIKA CUMA KETIK HUAWEI (termasuk typo)
     if is_huawei_fuzzy(pc) and len(pc) < 20:
         typo_note = ""
         if pc.strip() != "huawei" and "huawei" not in pc:
@@ -174,10 +167,12 @@ Biar ARA jelaskan sesuai modemnya ya Kak, karena beda IP & password loginnya �
 2. Username: *root*
    Password: *root1234*
    (semua huruf kecil ya Kak)
-3. *WLAN* -> *2.4G Basic Network* -> ganti *SSID Name*
-4. *2.4G Advanced Network* -> *WPA PreSharedKey* -> ganti password baru min 8 huruf
-5. *Jika ada 5G*, lakukan sama di *5G Basic & 5G Advanced Network* -> ganti juga di SSID 5G
+3. *WLAN* -> *2.4G Basic Network* -> Pilih *SSID Index 1* (wifi rumah) ⚠️ JANGAN pilih yang ada ARA.NET
+4. *2.4G Advanced Network* -> Pilih Index 1 -> *WPA PreSharedKey* -> ganti password min 8 huruf
+5. *Jika ada 5G*, lakukan sama di *5G Basic & 5G Advanced Network* -> Index 1 (wifi rumah 5G) -> ganti juga di SSID 5G
 6. Klik *Apply*
+
+⚠️ *Jangan ubah yang ada tulisan ARA.NET, itu voucheran*
 
 Berhasil Kak?{DISCLAIMER}"""
 
@@ -188,10 +183,12 @@ Berhasil Kak?{DISCLAIMER}"""
 2. Username: *user*
    Password: *user*
    (semua huruf kecil ya Kak)
-3. *Network* -> *WLAN* -> *SSID Settings* -> ganti nama wifi
-4. *Security* -> *WPA Passphrase* -> ganti password baru min 8 huruf
-5. *Jika ada 5G*, lakukan hal yang sama di *SSID 5G* -> ganti juga biar sama
+3. *Network* -> *WLAN* -> *SSID Settings* -> Pilih *SSID1* (wifi rumah) ⚠️ JANGAN pilih yang ada ARA.NET
+4. *Security* -> Pilih SSID1 -> *WPA Passphrase* -> ganti password min 8 huruf
+5. *Jika ada 5G*, lakukan hal yang sama di *SSID1 5G* -> ganti juga biar sama
 6. Klik *Save/Apply*
+
+⚠️ *Jangan ubah yang ada ARA.NET, itu voucheran*
 
 Berhasil Kak?{DISCLAIMER}"""
 
@@ -207,19 +204,15 @@ Jawab singkat 3-4 baris.
 Pesan: "{pesan_customer}"
 Riwayat: {riwayat[-2:]}
 """
-
     messages=[{"role":"system","content":system_prompt}]
     messages.extend(riwayat[-8:])
     messages.append({"role":"user","content":pesan_customer})
     try:
         comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.3, max_tokens=400)
         ans=comp.choices[0].message.content.strip()
-        if len(ans) < 15:
-            ans = f"Baik Kak {nama}, bisa dijelaskan kendala jaringannya Kak? Ada lampu merah di modem? 🙏"
-        if not billing and "wiku" in ans.lower():
-            ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
-        if DISCLAIMER.strip() not in ans:
-            ans = ans + DISCLAIMER
+        if len(ans) < 15: ans = f"Baik Kak {nama}, bisa dijelaskan kendala jaringannya Kak? Ada lampu merah di modem? 🙏"
+        if not billing and "wiku" in ans.lower(): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
+        if DISCLAIMER.strip() not in ans: ans = ans + DISCLAIMER
         riwayat.append({"role":"user","content":pesan_customer})
         riwayat.append({"role":"assistant","content":ans})
         CHAT_MEMORY[phone]=riwayat[-12:]
@@ -231,10 +224,9 @@ Riwayat: {riwayat[-2:]}
         return f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}"
 
 @app.route('/')
-def home(): return f"AraNet V17 - Fix Huawei Typo & 5G - {len(load_learning())} belajar"
+def home(): return f"AraNet V19 - Index 1 Tanpa Nama Tetap - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
-
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
     if request.method=='GET': return request.args.get('hub.challenge') or "ok", 200
