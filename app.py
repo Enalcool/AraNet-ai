@@ -5,6 +5,7 @@ import os
 import re
 import json
 from datetime import datetime
+from urllib.parse import quote
 
 app = Flask(__name__)
 GROQ_KEY = os.environ.get("GROQ_API_KEY","").strip()
@@ -25,8 +26,47 @@ WIFI_KEYWORDS = [
 ]
 BILLING_KEYWORDS = ["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 
-# DISCLAIMER WAJIB DI SETIAP JAWABAN AI
+# Kata yang BERHUBUNGAN DENGAN KONDISI ARANET -> JANGAN CARI INTERNET
+ARANET_KEYWORDS = ["tagihan","wiku","aranet","pasang baru","coverage","tercover","area","alamat","id pelanggan","teknisi","promo aranet","harga paket","bayar","isolir"]
+
 DISCLAIMER = "\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
+
+# === FUNGSI BARU: AI CARI DI INTERNET SENDIRI ===
+def cari_di_internet(query):
+    """AI cari jawaban umum wifi di internet, bukan soal AraNet"""
+    try:
+        # Pakai DuckDuckGo (gratis, tanpa API key)
+        url = f"https://api.duckduckgo.com/?q={quote(query + ' wifi jaringan router')}&format=json&no_html=1&skip_disambig=1"
+        res = requests.get(url, timeout=8)
+        data = res.json()
+        hasil = ""
+        if data.get("AbstractText"):
+            hasil += data["AbstractText"] + "\n"
+        if data.get("RelatedTopics"):
+            for t in data["RelatedTopics"][:2]:
+                if isinstance(t, dict) and "Text" in t:
+                    hasil += t["Text"] + "\n"
+        if hasil.strip():
+            print(f"INTERNET SEARCH FOUND: {query} -> {hasil[:100]}")
+            return hasil.strip()[:1000]
+    except Exception as e:
+        print(f"SEARCH ERROR: {e}")
+    return None
+
+def perlu_cari_internet(pesan):
+    """Cek apakah ini soal umum yang perlu cari internet atau soal AraNet"""
+    p = pesan.lower()
+    # Jika soal AraNet -> JANGAN cari internet
+    if any(k in p for k in ARANET_KEYWORDS):
+        return False
+    # Jika soal pengetahuan umum wifi -> CARI INTERNET
+    kata_umum = ["apa itu","apa arti","kenapa","mengapa","bagaimana cara","cara","pengertian","fungsi","apa bedanya","bedanya","solusi","tips","penyebab"]
+    if any(k in p for k in kata_umum):
+        return True
+    # Jika tanya soal router/modem umum
+    if "router" in p or "tp-link" in p or "tplink" in p or "zte" in p or "huawei" in p:
+        return True
+    return False
 
 def load_learning():
     try:
@@ -44,23 +84,21 @@ def save_learning(pesan, kategori):
         data = data[-200:]
         with open(LEARN_FILE, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(f"LEARNED: [{kategori}] {pesan}")
-    except Exception as e:
-        print(f"LEARN ERROR {e}")
+    except: pass
 
 def get_kategori(pesan):
     p=pesan.lower()
     if any(k in p for k in BILLING_KEYWORDS): return "TAGIHAN"
-    if "paswot" in p or "password" in p or "sandi" in p: return "GANTI_PASSWORD"
-    if "pasang" in p or "daftar" in p or "coverage" in p: return "PASANG_BARU"
-    if "los" in p or "pon" in p or "merah" in p: return "LOS_MERAH"
+    if "paswot" in p or "password" in p: return "GANTI_PASSWORD"
+    if "pasang" in p or "coverage" in p: return "PASANG_BARU"
+    if "los" in p or "merah" in p: return "LOS_MERAH"
     if "lemot" in p or "gangguan" in p or "jaringan" in p: return "GANGGUAN_LEMOT"
     return "WIFI_UMUM"
 
 def is_wifi_related(pesan):
     p=pesan.lower()
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","tdk ada","tidak ada","ada","sudah","belum","oke","ok","ya","tidak","ga ada","merah","pagi","siang","belum","assalamualaikum"]: return True
-    return any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS)
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","tdk ada","tidak ada","ada","sudah","belum","oke","ok","ya","tidak","ga ada","merah","pagi","siang"]: return True
+    return any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS + ["apa itu","kenapa","bagaimana","cara","mengapa","router"])
 
 def is_billing_question(pesan):
     return any(k in pesan.lower() for k in BILLING_KEYWORDS)
@@ -84,33 +122,34 @@ def tanya_ai(phone, pesan_customer):
         return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?{DISCLAIMER}"
     if pc in ["ada","ada kak","merah","los merah","ya ada","pon merah"]:
         return f"Baik Kak {nama}, kalau LOS merah berarti kabel putus 🙏\nJangan tekuk kabel kuning kecil ya. Coba cabut colok adaptor dulu.\nKalau masih merah, kirim ID + Shareloc + Foto modem ya.{DISCLAIMER}"
-    if pc == "belum":
-        return f"Baik Kak {nama}, kalau masih belum normal, boleh kirim ID Pelanggan Kak? Nanti teknisi cek dari pusat ya 🙏{DISCLAIMER}"
 
     billing=is_billing_question(pesan_customer)
-    learned=load_learning()
-    contoh=""
-    if learned:
-        contoh="\nCONTOH BELAJAR:\n"
-        for d in learned[-4:]:
-            contoh+=f"- [{d['kategori']}] \"{d['pesan']}\"\n"
+
+    # === AI BERPIKIR MANDIRI: CARI DI INTERNET JIKA SOAL UMUM ===
+    hasil_internet = None
+    if not billing and perlu_cari_internet(pesan_customer):
+        hasil_internet = cari_di_internet(pesan_customer)
+        print(f"AI SEARCH INTERNET: {pesan_customer} -> {'DAPAT' if hasil_internet else 'TIDAK DAPAT'}")
 
     if billing:
+        system_prompt=f"Kamu ARA AraNet. User Kak {nama}. INI TAGIHAN, kasih link https://wiku.app/member/223825251. Pesan: \"{pesan_customer}\""
+    elif hasil_internet:
         system_prompt=f"""
-Kamu ARA AraNet. User Kak {nama}.
-INI TAGIHAN, boleh kasih link https://wiku.app/member/223825251
-Jawab singkat + nanti akan ditambah disclaimer otomatis.
-Pesan: "{pesan_customer}"
+Kamu ARA AI AraNet. User Kak {nama}.
+Kamu sudah mencari di internet dan menemukan ini:
+INFO INTERNET: {hasil_internet}
+
+Tugas: Jelaskan dengan bahasa sederhana, singkat 2-4 baris, dalam konteks wifi rumahan. Jangan sebut tagihan/wiku/link AraNet. Jangan bilang ini dari internet, jawab saja seperti kamu tahu.
+Jika info internet tidak relevan dengan AraNet, tetap jawab umum saja.
+Pesan pelanggan: "{pesan_customer}"
 """
     else:
         system_prompt=f"""
 Kamu ARA AraNet. User Kak {nama}.
 HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
-{contoh}
 Jika "jaringan gangguan ka?" => cek alamat + LOS + minta ID, TANPA TAGIHAN.
-Jika "ganti paswot" => ID + password baru 8 huruf.
 Jika "kamu dimana" => "Saya ARA AI bot AraNet, masih belajar 24 jam 🙏"
-Jawab singkat 2-3 baris, JANGAN tambah disclaimer, nanti ditambah otomatis.
+Jawab singkat 2-3 baris. Jangan tambah disclaimer.
 Pesan: "{pesan_customer}"
 Riwayat: {riwayat[-2:]}
 """
@@ -119,16 +158,12 @@ Riwayat: {riwayat[-2:]}
     messages.extend(riwayat[-8:])
     messages.append({"role":"user","content":pesan_customer})
     try:
-        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.2, max_tokens=300)
+        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=350)
         ans=comp.choices[0].message.content
-        
-        if not billing and ("wiku" in ans.lower() or "https://wiku" in ans.lower()):
+        if not billing and "wiku" in ans.lower():
             ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
-
-        # Tambah disclaimer AI belajar di semua jawaban
         if DISCLAIMER.strip() not in ans:
             ans = ans + DISCLAIMER
-
         riwayat.append({"role":"user","content":pesan_customer})
         riwayat.append({"role":"assistant","content":ans})
         CHAT_MEMORY[phone]=riwayat[-12:]
@@ -138,13 +173,10 @@ Riwayat: {riwayat[-2:]}
         return None
 
 @app.route('/')
-def home():
-    learned=load_learning()
-    return f"AraNet V13 - AI Belajar - {len(learned)} data"
+def home(): return f"AraNet V14 - AI Bisa Cari Internet - {len(load_learning())} belajar"
 
 @app.route('/learning')
-def lihat_belajar():
-    return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
+def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -158,14 +190,11 @@ def webhook():
             txt_obj=d.get('text')
             text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
         if not phone or not text: return jsonify({"status":"ok"}),200
-        if "wiku.app/member" in str(text) and "Halo Kak" in str(text):
-            return jsonify({"status":"skip"}),200
-
+        if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
         tc=str(text).strip()
         if not is_wifi_related(tc):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
-
         tc_low=tc.lower()
         if tc_low in ["menu","start","ara","0","kembali"]:
             reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏 Masih dalam proses belajar.\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket{DISCLAIMER}"
@@ -179,13 +208,11 @@ def webhook():
                 reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏 Masih dalam proses belajar, ada yang bisa ARA bantu hari ini?{DISCLAIMER}"
             else:
                 reply=tanya_ai(phone, tc)
-
         if reply:
             url="https://chat.api.co.id/api/v1/public/messages/send"
             headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
             payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
             requests.post(url, headers=headers, json=payload, timeout=20)
             print(f"OUT: {reply}")
-    except Exception as e:
-        print(f"ERROR {e}")
+    except Exception as e: print(f"ERROR {e}")
     return jsonify({"status":"ok"}),200
