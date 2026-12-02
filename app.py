@@ -44,7 +44,7 @@ def webhook():
         print(f"IN: {tc} -> NORM: {pc_norm} | STATE: {CHAT_STATE.get(phone)}")
 
         if not is_wifi_related(tc):
-            # Kalau lagi tanya gangguan/password, jangan di-ignore walau cuma bilang tdk/ya/bukan
+            # Kalau lagi tanya gangguan/ password, jangan di-ignore walau cuma bilang tdk/ya/bukan
             if pc_norm in ["ya","tidak","tidak ada","ya huawei","bukan huawei","bukan","ada","tidak_ada","ada_merah"]:
                 pass
             else:
