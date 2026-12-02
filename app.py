@@ -14,7 +14,7 @@ NAMA_CUSTOMER = {}
 
 KNOWLEDGE = """
 Link Bayar: https://wiku.app/member/223825251
-Pasang Baru: Butuh Alamat + Shareloc + Foto Rumah (TANPA PATOKAN)
+Pasang Baru: Alamat + Shareloc + Foto Rumah (TANPA PATOKAN)
 Paket: 10Mbps 150rb, 20Mbps 200rb, 30Mbps 250rb, 50Mbps 350rb
 """
 
@@ -31,30 +31,28 @@ def tanya_ai(phone, pesan_customer):
     nama = NAMA_CUSTOMER.get(phone,"")
     riwayat = CHAT_MEMORY.get(phone,[])
 
-    # --- LOGIKA MANUAL ANTI TIDAK NYAMBUNG ---
     pc = pesan_customer.lower().strip()
-    
-    # Jika jawab LOS
-    if pc in ["tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","nggak ada","tidak ada kak"]:
+    if pc in ["tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","nggak ada"]:
         return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?"
     
     if pc in ["ada","ada kak","merah","los merah","ya ada","pon merah"]:
-        return f"Baik Kak {nama}, kalau LOS merah berarti kabel putus / belum kencang 🙏\nJangan tekuk kabel kuning kecil ya. Coba cabut colok adaptor dulu.\nKalau masih merah, kirim ID Pelanggan + Shareloc + Foto modem ya, teknisi meluncur."
+        return f"Baik Kak {nama}, kalau LOS merah berarti kabel putus 🙏\nJangan tekuk kabel kuning kecil ya. Coba cabut colok adaptor dulu.\nKalau masih merah, kirim ID + Shareloc + Foto modem ya, teknisi meluncur."
 
     if "sudah" in pc and ("cabut" in pc or "restart" in pc or "masih lemot" in pc or "tetap" in pc):
-        return f"Baik Kak {nama}, kalau sudah restart masih lemot, ARA catat ya 🙏\nBoleh kirim ID Pelanggan Kak? Nanti teknisi cek dari pusat dan ke lokasi jika perlu."
+        return f"Baik Kak {nama}, kalau sudah restart masih lemot, ARA catat ya 🙏\nBoleh kirim ID Pelanggan Kak? Nanti teknisi cek."
 
     system_prompt = f"""
 Kamu ARA dari AraNet. User Kak {nama}.
 KNOWLEDGE: {KNOWLEDGE}
 
-ATURAN:
-- Jika user bilang Halo/Hai: Wajib perkenalan "Halo Kak! Saya ARA dari AraNet 🙏"
-- Jika lemot: JANGAN kasih link tagihan. Urutan: tanya LOS merah -> cabut adaptor -> tes 1 HP -> minta ID
-- Jika tagihan: baru kasih link wiku
-- Jika pasang baru: Minta Alamat + Shareloc + Foto rumah (tanpa patokan)
-- Jika tidak paham / aneh / diluar SOP: Jawab "Baik Kak, untuk ini ARA hubungkan ke Admin kami ya 🙏 Admin respon jam 08.00 WITA. Boleh tinggalkan ID Pelanggan?"
-- Jawab singkat 2-4 baris, ramah.
+ATURAN WAJIB FINAL:
+- Halo/Hai: "Halo Kak! Saya ARA dari AraNet 🙏 Ada yang bisa ARA bantu?"
+- Lemot: JANGAN link tagihan. Urutan: tanya LOS -> cabut adaptor -> tes 1 HP -> minta ID
+- Tagihan: Link wiku.app/member/223825251
+- Pasang Baru: Alamat + Shareloc + Foto rumah
+- Jika tidak paham/diluar SOP: WAJIB JAWAB KALIMAT INI PERSIS: "Baik Kak, untuk ini ARA hubungkan ke Admin kami ya 🙏 Admin akan segera melayani anda. Boleh tinggalkan ID Pelanggan?"
+- JANGAN PERNAH BILANG "jam 08.00 WITA" atau "secepatnya". HANYA BOLEH "Admin akan segera melayani anda"
+- Singkat 2-4 baris, ramah.
 
 Pesan: "{pesan_customer}"
 Riwayat: {riwayat[-3:]}
@@ -64,8 +62,10 @@ Riwayat: {riwayat[-3:]}
     messages.extend(riwayat[-10:])
     messages.append({"role":"user","content":pesan_customer})
     try:
-        comp = client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=350)
+        comp = client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.3, max_tokens=350)
         ans = comp.choices[0].message.content
+        # PAKSA GANTI SEMUA VARIASI JADI KALIMAT BARU
+        ans = ans.replace("jam 08.00 WITA","segera melayani anda").replace("08.00 WITA","segera melayani anda").replace("respon secepatnya","segera melayani anda").replace("akan respon secepatnya","akan segera melayani anda")
         riwayat.append({"role":"user","content":pesan_customer})
         riwayat.append({"role":"assistant","content":ans})
         CHAT_MEMORY[phone]=riwayat[-14:]
@@ -75,7 +75,7 @@ Riwayat: {riwayat[-3:]}
         return None
 
 @app.route('/')
-def home(): return "AraNet V6 Anti Gagal Paham"
+def home(): return "AraNet V8 - Admin Segera Melayani"
 
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
@@ -90,13 +90,10 @@ def webhook():
             text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
         
         if not phone or not text: return jsonify({"status":"ok"}),200
-        
-        # CEGAH LOOP: Jangan balas pesan yang berisi link bot sendiri
         if "wiku.app/member" in str(text) and "Halo Kak" in str(text):
-            return jsonify({"status":"skip self"}),200
+            return jsonify({"status":"skip"}),200
 
         tc=str(text).strip().lower()
-        print(f"INCOMING from {phone}: {text}") # Biar kelihatan mana pertanyaan pelanggan
 
         if tc in ["menu","start","ara","0","kembali"]:
             reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA dari AraNet 🙏\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket\n5️⃣ Admin"
@@ -105,25 +102,20 @@ def webhook():
             elif tc=="2": reply="Siap Kak, apakah ada lampu merah LOS/PON di modem Kak? 🔴"
             elif tc=="3": reply="Pasang baru Kak 📶 Kirim Alamat + Shareloc + Foto depan rumah ya Kak 🏠"
             elif tc=="4": reply="Paket 10Mbps 150rb, 20Mbps 200rb, 30Mbps 250rb, 50Mbps 350rb Kak."
-            else: reply="Siap Kak, ARA hubungkan ke Admin ya 🙏"
+            else: reply="Baik Kak, ARA hubungkan ke Admin kami ya 🙏 Admin akan segera melayani anda."
         else:
-            # LOGIKA MANUAL DULU, BARU AI
-            manual = None
-            low = tc
-            if low in ["halo","hai","hi","halo kak","halo min","pagi","siang"]:
-                manual = f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA dari AraNet 🙏 Ada yang bisa ARA bantu hari ini?"
-            else:
-                # Cek jawaban pendek LOS
-                if low in ["tdk ada","tidak ada","ga ada","tidak","ada","merah"]:
-                    manual = tanya_ai(phone, text)  # akan kena logic manual di dalam tanya_ai
-            
-            if manual:
-                reply = manual
+            if tc in ["halo","hai","hi","halo kak","halo min","pagi","siang"]:
+                reply = f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA dari AraNet 🙏 Ada yang bisa ARA bantu hari ini?"
             else:
                 ai_reply = tanya_ai(phone, text)
-                reply = ai_reply if ai_reply else "Baik Kak, untuk ini ARA hubungkan ke Admin kami ya 🙏 Admin akan respon jam 08.00 WITA."
+                reply = ai_reply if ai_reply else "Baik Kak, untuk ini ARA hubungkan ke Admin kami ya 🙏 Admin akan segera melayani anda. Boleh tinggalkan ID Pelanggan?"
 
-        print(f"OUTGOING to {phone}: {reply}") # Ini jawaban AI
+        # FINAL FILTER WAJIB
+        reply = reply.replace("jam 08.00 WITA","segera melayani anda").replace("08.00 WITA","segera melayani anda").replace("respon secepatnya","segera melayani anda").replace("akan respon secepatnya","akan segera melayani anda")
+        # Jika masih ada kata secepatnya tanpa segera melayani, ganti juga
+        if "secepatnya" in reply.lower():
+            reply = "Baik Kak, untuk ini ARA hubungkan ke Admin kami ya 🙏 Admin akan segera melayani anda. Boleh tinggalkan ID Pelanggan?"
+
         url="https://chat.api.co.id/api/v1/public/messages/send"
         headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
         payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
