@@ -100,12 +100,12 @@ def tanya_ai(phone, pesan_customer):
         if len(pc) < 25:
             return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?{DISCLAIMER}"
 
-    # === LOGIKA FIX: INDEX 1 TANPA NAMA ARA HOME ===
+    # === FIX TERBARU: HUAWEI ADVANCED -> WLAN ===
     if "paswot" in pc or "password" in pc or "pasword" in pc or "ganti sandi" in pc or "ganti nama wifi" in pc or "ganti pw" in pc:
         
         if is_huawei_fuzzy(pc):
             typo_note = ""
-            if "huawai" in pc or "huwai" in pc or "hauwei" in pc:
+            if "huawai" in pc or "huwai" in pc or "hauwei" in pc or "huwawai" in pc:
                 typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
             
             return f"""{typo_note}Baik Kak {nama}, karena modemnya *Huawei HG8145V5 / HG8245* begini caranya Kak 📶
@@ -114,12 +114,12 @@ def tanya_ai(phone, pesan_customer):
 1. Buka browser ketik *192.168.100.1*
 2. Username: *root* (huruf kecil semua)
    Password: *root1234* (huruf kecil semua)
-3. Masuk menu *WLAN* -> *2.4G Basic Network*
+3. Setelah masuk, pilih menu *Advanced* di atas -> Masuk *WLAN* -> *2.4G Basic Network*
    -> Pilih *SSID Index 1* (wifi rumah) ⚠️
    -> *JANGAN pilih yang ada tulisan ARA.NET / Index 2, karena itu layanan voucheran*
    -> Ganti *SSID Name* jika mau ganti nama wifi rumah Kak
-4. Masuk *2.4G Advanced Network* -> Pilih *SSID Index 1* yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf
-5. *Jika ada 5G*, lakukan langkah yang sama di *5G Basic Network & 5G Advanced Network* -> Pilih *SSID Index 1* (wifi rumah 5G) -> Ganti juga nama & password di SSID 5G biar sama
+4. Masih di *Advanced -> WLAN* -> Masuk *2.4G Advanced Network* -> Pilih *SSID Index 1* yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf
+5. *Jika ada 5G*, lakukan langkah yang sama di *Advanced -> WLAN -> 5G Basic Network & 5G Advanced Network* -> Pilih *SSID Index 1* (wifi rumah 5G) -> Ganti juga nama & password di SSID 5G biar sama
 6. Klik *Apply*, modem akan restart otomatis
 
 ⚠️ *PENTING: Jangan ubah yang ada tulisan ARA.NET / Index 2, itu untuk voucheran*
@@ -157,7 +157,7 @@ Biar ARA jelaskan sesuai modemnya ya Kak 🙏
 
 *(Tidak apa jika salah ketik seperti "huawai", ARA tetap paham kok 😉)*{DISCLAIMER}"""
 
-    if is_huawei_fuzzy(pc) and len(pc) < 20:
+    if is_huawei_fuzzy(pc) and len(pc) < 25:
         typo_note = ""
         if pc.strip() != "huawei" and "huawei" not in pc:
             typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
@@ -167,9 +167,9 @@ Biar ARA jelaskan sesuai modemnya ya Kak 🙏
 2. Username: *root*
    Password: *root1234*
    (semua huruf kecil ya Kak)
-3. *WLAN* -> *2.4G Basic Network* -> Pilih *SSID Index 1* (wifi rumah) ⚠️ JANGAN pilih yang ada ARA.NET
-4. *2.4G Advanced Network* -> Pilih Index 1 -> *WPA PreSharedKey* -> ganti password min 8 huruf
-5. *Jika ada 5G*, lakukan sama di *5G Basic & 5G Advanced Network* -> Index 1 (wifi rumah 5G) -> ganti juga di SSID 5G
+3. Setelah masuk pilih *Advanced* -> *WLAN* -> *2.4G Basic Network* -> Pilih *SSID Index 1* (wifi rumah) ⚠️ JANGAN pilih yang ada ARA.NET
+4. *Advanced -> WLAN -> 2.4G Advanced Network* -> Pilih Index 1 -> *WPA PreSharedKey* -> ganti password min 8 huruf
+5. *Jika ada 5G*, lakukan sama di *Advanced -> WLAN -> 5G Basic & 5G Advanced Network* -> Index 1 (wifi rumah 5G) -> ganti juga di SSID 5G
 6. Klik *Apply*
 
 ⚠️ *Jangan ubah yang ada tulisan ARA.NET, itu voucheran*
@@ -224,7 +224,7 @@ Riwayat: {riwayat[-2:]}
         return f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}"
 
 @app.route('/')
-def home(): return f"AraNet V19 - Index 1 Tanpa Nama Tetap - {len(load_learning())} belajar"
+def home(): return f"AraNet V20 - Advanced WLAN - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 @app.route('/webhook', methods=['GET','POST'])
