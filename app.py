@@ -30,7 +30,7 @@ Balas angka nya ya Kak!"""
 
 def is_bot_active():
     now = datetime.now(ZoneInfo("Asia/Makassar"))
-    return now.hour >= 19 or now.hour < 8
+    return now.hour >= 19 or now.hour < 12
 
 def cari_nama(pesan):
     p = pesan.lower().strip()
