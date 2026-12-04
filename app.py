@@ -3,25 +3,23 @@ from flask import Flask, request, jsonify
 
 app = Flask(__name__)
 
-# --- KONFIGURASI KAKAK (JANGAN DIUBAH KECUALI API KEY) ---
 GROQ_API_KEY = os.environ.get("GROQ_API_KEY", "GANTI_DENGAN_API_KEY_KAKAK")
 APICO_TOKEN = os.environ.get("APICO_TOKEN", "GANTI_DENGAN_TOKEN_APICO")
 APICO_URL = "https://chat.api.co.id/api/v1/public/send-message"
 
-# --- MEMORI PAUSE ---
 PAUSED = {}
 ADMIN_LAST_REPLY = {}
+BOT_SENT = {}
 
 DISCLAIMER = "\n\nSaya ARA AI dan masih dalam proses belajar, jika ada kesalahan informasi mohon maaf dan akan diteruskan ke admin kami."
 
-# --- DATA LAMA KAKAK (HUAWEI / ZTE / PASANG BARU) ---
-# Ini saya pertahankan persis seperti V23 Kakak
 INFO_HUAWEI = "Huawei: Harga ... (isi data lama Kakak)"
 INFO_ZTE = "ZTE: Harga ... (isi data lama Kakak)"
 INFO_PASANG = "Pasang Baru: Syarat KTP, biaya ... (isi data lama Kakak)"
 
 def kirim_wa(phone, pesan):
     try:
+        BOT_SENT[phone] = time.time()
         payload = {"phone": phone, "message": pesan, "type": "text"}
         headers = {"Authorization": f"Bearer {APICO_TOKEN}", "Content-Type": "application/json"}
         r = requests.post(APICO_URL, json=payload, headers=headers, timeout=20)
@@ -58,8 +56,7 @@ def webhook():
         data = request.get_json(force=True)
         print(f"WEBHOOK MASUK: {data}")
 
-        # ======== ANTI-LOOP V23.6 - PALING PENTING, JANGAN DIHAPUS ========
-        # 1. Cek apakah ini event Message Sent / Outgoing (pesan keluar)
+        # ===== ANTI-LOOP V23.7 =====
         evt = ""
         if isinstance(data, dict):
             evt = str(data.get('event','') or data.get('type','') or data.get('event_type','')).lower()
@@ -67,24 +64,28 @@ def webhook():
         is_sent_event = ("sent" in evt) or ("message_sent" in raw) or ('"direction": "outgoing"' in raw) or ('"direction":"outgoing"' in raw)
 
         if is_sent_event:
-            # 2. Kalau isinya ada tulisan ARA AI, itu pesan BOT SENDIRI -> BUANG, JANGAN DIBALAS
-            if "ara ai masih dalam proses belajar" in raw or "saya ara ai" in raw:
-                print("ANTI-LOOP: Pesan Bot sendiri, DIABAIKAN")
-                return jsonify({"status":"ignore_own_bot_msg"}),200
-            # 3. Kalau bukan pesan Bot, berarti pesan ADMIN dari WA Bisnis HP -> PAUSE pelanggan itu
             phone_tmp = None
             try:
                 d_tmp = data.get('data', {}) if isinstance(data, dict) else {}
                 phone_tmp = d_tmp.get('customer_phone') or d_tmp.get('to') or d_tmp.get('phone_number') or d_tmp.get('to_number') or d_tmp.get('from')
             except: pass
+
+            # Jika nomor ini baru saja dikirimi Bot < 30 detik -> Ini pesan BOT SENDIRI -> BUANG
+            if phone_tmp and phone_tmp in BOT_SENT and (time.time() - BOT_SENT[phone_tmp] < 30):
+                print(f"ANTI-LOOP: Pesan Bot sendiri ke {phone_tmp}, DIABAIKAN")
+                return jsonify({"status":"ignore_own_bot_msg"}),200
+            # Jika ada tulisan ARA AI -> Juga pesan Bot -> BUANG
+            if "ara ai masih dalam proses belajar" in raw or "saya ara ai" in raw:
+                print("ANTI-LOOP: Pesan Bot sendiri, DIABAIKAN")
+                return jsonify({"status":"ignore_own_bot_msg"}),200
+            # Selain itu -> Pesan ADMIN dari WA Bisnis HP -> PAUSE
             if phone_tmp:
                 PAUSED[phone_tmp] = True
                 ADMIN_LAST_REPLY[phone_tmp] = time.time()
                 print(f"AUTO-PAUSE: Admin balas -> PAUSED {phone_tmp}")
             return jsonify({"status":"paused_admin_reply"}),200
-        # ======== END ANTI-LOOP ========
+        # ===== END ANTI-LOOP =====
 
-        # --- AMBIL PHONE & TEXT (KODE LAMA KAKAK) ---
         phone = text = None
         d = {}
         if isinstance(data, dict) and 'data' in data:
@@ -95,8 +96,6 @@ def webhook():
                 text = txt_obj.get('body')
             else:
                 text = d.get('content') or txt_obj or d.get('message')
-
-            # Kalau ada is_from_me, itu Admin -> PAUSE, jangan dibalas
             is_from_me = d.get('is_from_me') or d.get('from_me') or d.get('is_from_admin')
             if is_from_me:
                 if phone:
@@ -111,9 +110,7 @@ def webhook():
         text_lower = text.lower()
         print(f"PESAN DARI {phone}: {text}")
 
-        # --- PERINTAH MANUAL (TETAP ADA BUAT JAGA-JAGA) ---
         if text_lower.startswith("#ambil"):
-            # #ambil 0812xxx atau #ambil saja
             parts = text.split()
             target = parts[1] if len(parts) > 1 else phone
             PAUSED[target] = True
@@ -128,7 +125,6 @@ def webhook():
             kirim_wa(phone, "Siap, Bot AKTIF lagi untuk pelanggan itu.")
             return jsonify({"status":"manual_resume"}),200
 
-        # --- AUTO-PAUSE: Kalau Admin baru balas < 30 menit, Bot DIAM ---
         if phone in ADMIN_LAST_REPLY:
             selisih = time.time() - ADMIN_LAST_REPLY[phone]
             if selisih < 1800:
@@ -142,8 +138,6 @@ def webhook():
             print(f"PAUSED: {phone} masih dipegang Admin, Bot DIAM")
             return jsonify({"status":"paused"}),200
 
-        # --- LOGIKA LAMA KAKAK: HUAWEI / ZTE / PASANG BARU ---
-        # Kalau pelanggan tanya hal di luar wifi, tetap jawab AI tapi jangan ngarang
         jawaban = ""
         if "huawei" in text_lower:
             jawaban = INFO_HUAWEI
@@ -154,7 +148,6 @@ def webhook():
         else:
             jawaban = tanya_ai(text)
 
-        # Tambah disclaimer sekali di akhir (biar anti-loop bisa deteksi pesan Bot)
         if "ARA AI" not in jawaban:
             jawaban = jawaban + DISCLAIMER
 
@@ -167,7 +160,7 @@ def webhook():
 
 @app.route('/')
 def home():
-    return "AraNet AI V23.6 ANTI-LOOP AKTIF", 200
+    return "AraNet AI V23.7 ANTI-LOOP AKTIF", 200
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
