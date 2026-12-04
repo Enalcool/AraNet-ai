@@ -17,7 +17,6 @@ CHAT_MEMORY = {}
 NAMA_CUSTOMER = {}
 CHAT_STATE = {}
 LEARN_FILE = "wifi_learning.json"
-# TAMBAHAN ANTI-LOOP - BARU
 PAUSED = {}
 ADMIN_LAST_REPLY = {}
 BOT_SENT = {}
@@ -302,21 +301,17 @@ def webhook():
     if request.method=='GET': return request.args.get('hub.challenge') or "ok", 200
     try:
         data=request.get_json(force=True)
-        # ===== ANTI-LOOP BARU - JANGAN UBAH YANG LAIN =====
         evt = str(data.get('event','') or data.get('type','')).lower().strip() if isinstance(data, dict) else ""
         if evt in ["message_sent","message-sent","sent","outgoing"]:
             d_tmp = data.get('data', {}) if isinstance(data, dict) else {}
             phone_tmp = d_tmp.get('customer_phone') or d_tmp.get('to') or d_tmp.get('phone_number') or d_tmp.get('phone') if isinstance(d_tmp, dict) else None
-            # Kalau ini pesan Bot sendiri (baru dikirim <30 detik), abaikan, JANGAN pause
             if phone_tmp and phone_tmp in BOT_SENT and (time.time() - BOT_SENT[phone_tmp] < 30):
                 return jsonify({"status":"ignore_own_bot"}),200
-            # Kalau ini pesan Admin (bukan Bot), PAUSE Bot 30 menit
             if phone_tmp:
                 PAUSED[phone_tmp] = True
                 ADMIN_LAST_REPLY[phone_tmp] = time.time()
                 print(f"AUTO-PAUSE Admin -> {phone_tmp}")
             return jsonify({"status":"paused_admin"}),200
-        # ===== AKHIR ANTI-LOOP =====
         phone=text=None
         if isinstance(data, dict) and 'data' in data:
             d=data['data']
@@ -324,9 +319,12 @@ def webhook():
             txt_obj=d.get('text')
             text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
         if not phone or not text: return jsonify({"status":"ok"}),200
+        # ANTI-LOOP PALING AMPUH - CEK ISI PESAN, JANGAN BALAS PESAN BOT SENDIRI
+        if "ARA AI" in str(text) or "masih dalam proses belajar" in str(text) or "Saya ARA AI" in str(text):
+            print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM: {str(text)[:80]}")
+            return jsonify({"status":"skip_own_bot"}),200
         if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
         tc=str(text).strip()
-        # ===== PERINTAH MANUAL #ambil / #bot - BARU =====
         tc_low_cmd = tc.lower()
         if tc_low_cmd.startswith("#ambil"):
             parts = tc.split()
@@ -348,7 +346,6 @@ def webhook():
             headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
             requests.post(url, headers=headers, json={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply_cmd}, timeout=20)
             return jsonify({"status":"manual_resume"}),200
-        # ===== CEK PAUSE SEBELUM BALAS - BARU =====
         if phone in ADMIN_LAST_REPLY:
             if time.time() - ADMIN_LAST_REPLY[phone] < 1800:
                 print(f"PAUSED Admin baru balas, Bot DIAM untuk {phone}")
@@ -358,7 +355,6 @@ def webhook():
                 ADMIN_LAST_REPLY.pop(phone, None)
         if phone in PAUSED:
             return jsonify({"status":"paused"}),200
-        # ===== AKHIR CEK PAUSE =====
         if not is_wifi_related(tc):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
