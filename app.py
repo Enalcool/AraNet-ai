@@ -56,29 +56,29 @@ def webhook():
         data = request.get_json(force=True)
         print(f"WEBHOOK MASUK: {data}")
 
-        # ===== ANTI-LOOP V23.7 =====
+        # ===== ANTI-LOOP V23.8 - SUDAH DIPERBAIKI, TIDAK SENSITIF LAGI =====
         evt = ""
         if isinstance(data, dict):
-            evt = str(data.get('event','') or data.get('type','') or data.get('event_type','')).lower()
+            evt = str(data.get('event','') or data.get('type','') or data.get('event_type','')).lower().strip()
         raw = str(data).lower()
-        is_sent_event = ("sent" in evt) or ("message_sent" in raw) or ('"direction": "outgoing"' in raw) or ('"direction":"outgoing"' in raw)
+        # Hanya anggap Sent kalau event-nya PERSIS message_sent, bukan karena ada kata sent_at
+        is_sent_event = evt in ["message_sent", "message sent", "sent", "outgoing", "message-sent"]
 
         if is_sent_event:
             phone_tmp = None
             try:
                 d_tmp = data.get('data', {}) if isinstance(data, dict) else {}
-                phone_tmp = d_tmp.get('customer_phone') or d_tmp.get('to') or d_tmp.get('phone_number') or d_tmp.get('to_number') or d_tmp.get('from')
+                if not isinstance(d_tmp, dict):
+                    d_tmp = data
+                phone_tmp = d_tmp.get('customer_phone') or d_tmp.get('to') or d_tmp.get('phone_number') or d_tmp.get('to_number') or d_tmp.get('from') or d_tmp.get('phone')
             except: pass
 
-            # Jika nomor ini baru saja dikirimi Bot < 30 detik -> Ini pesan BOT SENDIRI -> BUANG
             if phone_tmp and phone_tmp in BOT_SENT and (time.time() - BOT_SENT[phone_tmp] < 30):
                 print(f"ANTI-LOOP: Pesan Bot sendiri ke {phone_tmp}, DIABAIKAN")
                 return jsonify({"status":"ignore_own_bot_msg"}),200
-            # Jika ada tulisan ARA AI -> Juga pesan Bot -> BUANG
             if "ara ai masih dalam proses belajar" in raw or "saya ara ai" in raw:
                 print("ANTI-LOOP: Pesan Bot sendiri, DIABAIKAN")
                 return jsonify({"status":"ignore_own_bot_msg"}),200
-            # Selain itu -> Pesan ADMIN dari WA Bisnis HP -> PAUSE
             if phone_tmp:
                 PAUSED[phone_tmp] = True
                 ADMIN_LAST_REPLY[phone_tmp] = time.time()
@@ -86,16 +86,22 @@ def webhook():
             return jsonify({"status":"paused_admin_reply"}),200
         # ===== END ANTI-LOOP =====
 
+        # ===== AMBIL PHONE & TEXT - BISA BACA SEMUA BENTUK API.CO.ID =====
         phone = text = None
         d = {}
-        if isinstance(data, dict) and 'data' in data:
-            d = data['data']
-            phone = d.get('customer_phone') or d.get('from') or d.get('sender')
-            txt_obj = d.get('text')
-            if isinstance(txt_obj, dict):
-                text = txt_obj.get('body')
+        if isinstance(data, dict):
+            if 'data' in data and isinstance(data['data'], dict):
+                d = data['data']
             else:
-                text = d.get('content') or txt_obj or d.get('message')
+                d = data
+            phone = d.get('customer_phone') or d.get('from') or d.get('sender') or d.get('phone') or d.get('to') or d.get('customerPhone') or d.get('from_number')
+            if not phone and 'message' in d and isinstance(d['message'], dict):
+                phone = d['message'].get('from') or d['message'].get('phone') or d['message'].get('sender')
+            txt_obj = d.get('text') or d.get('message') or d.get('content') or d.get('body') or d.get('caption')
+            if isinstance(txt_obj, dict):
+                text = txt_obj.get('body') or txt_obj.get('text') or txt_obj.get('content') or txt_obj.get('message')
+            else:
+                text = txt_obj
             is_from_me = d.get('is_from_me') or d.get('from_me') or d.get('is_from_admin')
             if is_from_me:
                 if phone:
@@ -104,6 +110,7 @@ def webhook():
                 return jsonify({"status":"paused_admin_reply"}),200
 
         if not phone or not text:
+            print(f"GAGAL BACA PESAN: phone={phone} text={text} data={data}")
             return jsonify({"status":"ok"}),200
 
         text = str(text).strip()
@@ -160,7 +167,7 @@ def webhook():
 
 @app.route('/')
 def home():
-    return "AraNet AI V23.7 ANTI-LOOP AKTIF", 200
+    return "AraNet AI V23.8 ANTI-LOOP AKTIF", 200
 
 if __name__ == '__main__':
     port = int(os.environ.get("PORT", 5000))
