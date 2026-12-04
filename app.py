@@ -4,7 +4,6 @@ import requests
 import os
 import re
 import json
-import time
 from datetime import datetime
 from difflib import get_close_matches
 
@@ -17,9 +16,6 @@ CHAT_MEMORY = {}
 NAMA_CUSTOMER = {}
 CHAT_STATE = {}
 LEARN_FILE = "wifi_learning.json"
-PAUSED = {}
-ADMIN_LAST_REPLY = {}
-BOT_SENT = {}
 
 WIFI_KEYWORDS = [
     "wifi","internet","lemot","lambat","lelet","buffering","lag","ping",
@@ -301,38 +297,6 @@ def webhook():
     if request.method=='GET': return request.args.get('hub.challenge') or "ok", 200
     try:
         data=request.get_json(force=True)
-        print(f"WEBHOOK: {str(data)[:500]}")
-        evt = str(data.get('event','') or data.get('type','')).lower().strip() if isinstance(data, dict) else ""
-        d_raw = data.get('data', {}) if isinstance(data, dict) else {}
-        if not isinstance(d_raw, dict): d_raw = {}
-        # ===== DETEKSI PESAN ADMIN / PESAN KELUAR - BARU, PALING PENTING =====
-        # API.CO.ID kirim pesan Admin juga, cek semua tanda keluar
-        is_outgoing = False
-        if evt in ["message_sent","message-sent","sent","outgoing","message_outgoing"]:
-            is_outgoing = True
-        # Cek field-field yang biasa dipakai API.CO.ID untuk pesan keluar
-        for k in ["direction","type","status","is_from_me","from_me","is_sent","from_admin","is_outgoing","sender_type"]:
-            v = str(d_raw.get(k,'')).lower()
-            if v in ["outgoing","out","sent","true","admin","me","business","owner"]:
-                # Kecuali kalau memang pesan masuk, jangan salah
-                if k in ["direction","is_from_me","from_me","is_outgoing","sender_type"] or v=="outgoing":
-                    is_outgoing = True
-        # Cek juga di level atas
-        for k in ["direction","is_from_me","from_me"]:
-            v = str(data.get(k,'')).lower() if isinstance(data, dict) else ""
-            if v in ["outgoing","true","1"]:
-                is_outgoing = True
-        if is_outgoing:
-            phone_tmp = d_raw.get('customer_phone') or d_raw.get('to') or d_raw.get('phone_number') or d_raw.get('phone') or d_raw.get('to_number')
-            if phone_tmp and phone_tmp in BOT_SENT and (time.time() - BOT_SENT[phone_tmp] < 30):
-                print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM")
-                return jsonify({"status":"ignore_own_bot"}),200
-            if phone_tmp:
-                PAUSED[phone_tmp] = True
-                ADMIN_LAST_REPLY[phone_tmp] = time.time()
-                print(f"AUTO-PAUSE Admin balas -> {phone_tmp}")
-            return jsonify({"status":"paused_admin"}),200
-        # ===== AKHIR DETEKSI ADMIN =====
         phone=text=None
         if isinstance(data, dict) and 'data' in data:
             d=data['data']
@@ -340,42 +304,8 @@ def webhook():
             txt_obj=d.get('text')
             text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
         if not phone or not text: return jsonify({"status":"ok"}),200
-        # ANTI-LOOP: Jangan balas pesan Bot sendiri
-        if "ARA AI" in str(text) or "masih dalam proses belajar" in str(text) or "Saya ARA AI" in str(text):
-            print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM")
-            return jsonify({"status":"skip_own_bot"}),200
         if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
         tc=str(text).strip()
-        tc_low_cmd = tc.lower()
-        if tc_low_cmd.startswith("#ambil"):
-            parts = tc.split()
-            target = parts[1] if len(parts) > 1 else phone
-            PAUSED[target] = True
-            ADMIN_LAST_REPLY[target] = time.time()
-            reply_cmd = "Siap, Bot DIAM untuk pelanggan itu. Admin lanjut manual."
-            url="https://chat.api.co.id/api/v1/public/messages/send"
-            headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
-            requests.post(url, headers=headers, json={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply_cmd}, timeout=20)
-            return jsonify({"status":"manual_pause"}),200
-        if tc_low_cmd.startswith("#bot"):
-            parts = tc.split()
-            target = parts[1] if len(parts) > 1 else phone
-            PAUSED.pop(target, None)
-            ADMIN_LAST_REPLY.pop(target, None)
-            reply_cmd = "Siap, Bot AKTIF lagi untuk pelanggan itu."
-            url="https://chat.api.co.id/api/v1/public/messages/send"
-            headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
-            requests.post(url, headers=headers, json={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply_cmd}, timeout=20)
-            return jsonify({"status":"manual_resume"}),200
-        if phone in ADMIN_LAST_REPLY:
-            if time.time() - ADMIN_LAST_REPLY[phone] < 1800:
-                print(f"PAUSED Admin baru balas, Bot DIAM untuk {phone}")
-                return jsonify({"status":"auto_paused"}),200
-            else:
-                PAUSED.pop(phone, None)
-                ADMIN_LAST_REPLY.pop(phone, None)
-        if phone in PAUSED:
-            return jsonify({"status":"paused"}),200
         if not is_wifi_related(tc):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
@@ -400,7 +330,6 @@ def webhook():
             else:
                 reply=tanya_ai(phone, tc)
         if reply:
-            BOT_SENT[phone] = time.time()
             url="https://chat.api.co.id/api/v1/public/messages/send"
             headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
             payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
