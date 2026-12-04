@@ -301,17 +301,38 @@ def webhook():
     if request.method=='GET': return request.args.get('hub.challenge') or "ok", 200
     try:
         data=request.get_json(force=True)
+        print(f"WEBHOOK: {str(data)[:500]}")
         evt = str(data.get('event','') or data.get('type','')).lower().strip() if isinstance(data, dict) else ""
-        if evt in ["message_sent","message-sent","sent","outgoing"]:
-            d_tmp = data.get('data', {}) if isinstance(data, dict) else {}
-            phone_tmp = d_tmp.get('customer_phone') or d_tmp.get('to') or d_tmp.get('phone_number') or d_tmp.get('phone') if isinstance(d_tmp, dict) else None
+        d_raw = data.get('data', {}) if isinstance(data, dict) else {}
+        if not isinstance(d_raw, dict): d_raw = {}
+        # ===== DETEKSI PESAN ADMIN / PESAN KELUAR - BARU, PALING PENTING =====
+        # API.CO.ID kirim pesan Admin juga, cek semua tanda keluar
+        is_outgoing = False
+        if evt in ["message_sent","message-sent","sent","outgoing","message_outgoing"]:
+            is_outgoing = True
+        # Cek field-field yang biasa dipakai API.CO.ID untuk pesan keluar
+        for k in ["direction","type","status","is_from_me","from_me","is_sent","from_admin","is_outgoing","sender_type"]:
+            v = str(d_raw.get(k,'')).lower()
+            if v in ["outgoing","out","sent","true","admin","me","business","owner"]:
+                # Kecuali kalau memang pesan masuk, jangan salah
+                if k in ["direction","is_from_me","from_me","is_outgoing","sender_type"] or v=="outgoing":
+                    is_outgoing = True
+        # Cek juga di level atas
+        for k in ["direction","is_from_me","from_me"]:
+            v = str(data.get(k,'')).lower() if isinstance(data, dict) else ""
+            if v in ["outgoing","true","1"]:
+                is_outgoing = True
+        if is_outgoing:
+            phone_tmp = d_raw.get('customer_phone') or d_raw.get('to') or d_raw.get('phone_number') or d_raw.get('phone') or d_raw.get('to_number')
             if phone_tmp and phone_tmp in BOT_SENT and (time.time() - BOT_SENT[phone_tmp] < 30):
+                print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM")
                 return jsonify({"status":"ignore_own_bot"}),200
             if phone_tmp:
                 PAUSED[phone_tmp] = True
                 ADMIN_LAST_REPLY[phone_tmp] = time.time()
-                print(f"AUTO-PAUSE Admin -> {phone_tmp}")
+                print(f"AUTO-PAUSE Admin balas -> {phone_tmp}")
             return jsonify({"status":"paused_admin"}),200
+        # ===== AKHIR DETEKSI ADMIN =====
         phone=text=None
         if isinstance(data, dict) and 'data' in data:
             d=data['data']
@@ -319,9 +340,9 @@ def webhook():
             txt_obj=d.get('text')
             text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
         if not phone or not text: return jsonify({"status":"ok"}),200
-        # ANTI-LOOP PALING AMPUH - CEK ISI PESAN, JANGAN BALAS PESAN BOT SENDIRI
+        # ANTI-LOOP: Jangan balas pesan Bot sendiri
         if "ARA AI" in str(text) or "masih dalam proses belajar" in str(text) or "Saya ARA AI" in str(text):
-            print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM: {str(text)[:80]}")
+            print(f"ANTI-LOOP: Pesan Bot sendiri, DIAM")
             return jsonify({"status":"skip_own_bot"}),200
         if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
         tc=str(text).strip()
