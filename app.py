@@ -4,7 +4,7 @@ import requests
 import os
 import re
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from difflib import get_close_matches
 
 app = Flask(__name__)
@@ -15,6 +15,7 @@ API_CO_KEY = os.environ.get("API_CO_ID_KEY","").strip()
 CHAT_MEMORY = {}
 NAMA_CUSTOMER = {}
 CHAT_STATE = {}
+ADMIN_MODE = {}
 LEARN_FILE = "wifi_learning.json"
 
 WIFI_KEYWORDS = [
@@ -23,13 +24,27 @@ WIFI_KEYWORDS = [
     "password","sandi","ssid","nama wifi","paswot","paswod","pasword","huawei","5v5","hg8245","hg8145","zte","fiberhome","5g",
     "paket","mbps","kecepatan","promo","harga","pasang","daftar","langganan",
     "gangguan","putus","mati","tidak ada internet","hilang","rusak","error","lampu",
-    "pindah","coverage","area","alamat","foto rumah","shareloc","teknisi","aranet","id pelanggan",
-    "bukan","merek","merk","lain","ya","tidak","tdk","buka","pendaftaran","biaya"
+    "pindah","coverage","area","alamat","foto rumah","shareloc","teknisi","aranet","id pelanggan"
 ]
 BILLING_KEYWORDS = ["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
-ARANET_KEYWORDS = ["tagihan","wiku","aranet","pasang baru","pasang wifi","pasang","coverage","tercover","id pelanggan","teknisi","promo aranet","harga paket","bayar","pendaftaran","biaya perbulan","berapa biaya"]
-
 DISCLAIMER = "\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
+
+def is_admin_mode(phone):
+    exp = ADMIN_MODE.get(phone)
+    if not exp: return False
+    if datetime.now() > exp:
+        del ADMIN_MODE[phone]
+        return False
+    return True
+
+def set_admin_mode(phone):
+    besok = (datetime.now() + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    ADMIN_MODE[phone] = besok
+    return besok
+
+def is_admin_command(pesan):
+    p = pesan.lower().strip()
+    return p in ["admin","bicara admin","mau admin","ketik admin","panggil admin","admin kak","min admin"] or p.startswith("admin ")
 
 def is_huawei_fuzzy(pesan):
     p = pesan.lower()
@@ -87,7 +102,7 @@ def is_wifi_related(pesan):
     p=pesan.lower()
     if is_pasang_baru(p): return True
     if is_huawei_fuzzy(p) or is_non_huawei_fuzzy(p): return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","tdk ada","tidak ada","ada","sudah","belum","oke","ok","ya","tidak","ga ada","merah","pagi","siang","belum","huawei","bukan huawei","huawai","huwai","bukan","merek lain","ya","tidak","buka","buka huawai","pasang wifi","mau pasang"]: return True
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","pagi","siang","huawei","bukan huawei","huawai","huwai","bukan","merek lain","pasang wifi","mau pasang"]: return True
     return any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS)
 
 def is_billing_question(pesan): return any(k in pesan.lower() for k in BILLING_KEYWORDS)
@@ -164,6 +179,9 @@ Biar dicek coverage-nya, kirim:
 
 Nanti teknisi cek apakah sudah tercover area AraNet ya Kak 🙏{DISCLAIMER}"""
 
+def get_tagihan_guide(nama):
+    return f"Siap Kak {nama}, ini link tagihan AraNet ya 📄\nhttps://wiku.app/member/223825251\nLogin pakai ID Pelanggan & Password Kakak ya.\n\nKalau sudah bayar, abaikan pesan tagihan ya Kak 🙏\n\nMau bicara langsung sama Admin? Ketik *admin*{DISCLAIMER}"
+
 def tanya_ai(phone, pesan_customer):
     if not client: return None
     nb=cari_nama(pesan_customer)
@@ -181,18 +199,30 @@ def tanya_ai(phone, pesan_customer):
         CHAT_STATE[phone] = ""
         return get_pasang_baru_guide(nama)
 
+    if is_billing_question(pesan_customer):
+        CHAT_STATE[phone] = ""
+        return get_tagihan_guide(nama)
+
+    # === V25: PILIHAN MODEM CUMA Huawei / Merek lain ===
     if state == "awaiting_modem_type":
-        if is_non_huawei_fuzzy(pc) or pc.strip() in ["bukan","tidak","tdk","gak","ga","no","buka","lain","merek lain","merk lain"]:
+        p_clean = pc.strip()
+        if is_huawei_fuzzy(pc) and "bukan" not in pc and "merek lain" not in pc and "zte" not in pc and "fiberhome" not in pc:
             CHAT_STATE[phone] = ""
             typo_note = ""
-            if "buka" in pc: typo_note = f'(Oke Kak, "{original_text}" maksudnya *bukan Huawei* ya 😉)\n\n'
-            if "merek lain" in pc or "merk lain" in pc: typo_note = f'(Oke Kak, "{original_text}" berarti *selain Huawei* ya 😉)\n\n'
-            return get_non_huawei_guide(nama, typo_note)
-        if is_huawei_fuzzy(pc) or pc.strip() in ["ya","iya","huawei","huawai","y","yes","huawai"]:
-            CHAT_STATE[phone] = ""
-            typo_note = ""
-            if "huawai" in pc or "huwawai" in pc: typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya 😉)\n\n'
+            if "huawai" in pc or "huwawai" in pc or "huwai" in pc:
+                typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya 😉)\n\n'
             return get_huawei_guide(nama, typo_note)
+        if "merek lain" in pc or "merk lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc or p_clean in ["merek lain","merk lain","lain","lainnya","zte","fiberhome"]:
+            CHAT_STATE[phone] = ""
+            typo_note = ""
+            if "merek lain" in pc or "merk lain" in pc:
+                typo_note = f'(Oke Kak, "{original_text}" berarti *selain Huawei* ya 😉)\n\n'
+            return get_non_huawei_guide(nama, typo_note)
+        return f"""Siap Kak {nama}, biar tidak keliru jawabnya *Huawei* atau *Merek lain* ya 🙏
+
+Ketik salah satu saja Kak:
+- *Huawei*
+- *Merek lain*{DISCLAIMER}"""
 
     if is_non_huawei_fuzzy(pc):
         if any(k in pc for k in ["paswot","password","caranya","cara","gimana","bagaimana","ganti"]):
@@ -216,7 +246,7 @@ def tanya_ai(phone, pesan_customer):
             if "huawai" in pc or "huwawai" in pc: typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
             CHAT_STATE[phone] = ""
             return get_huawei_guide(nama, typo_note)
-        if is_non_huawei_fuzzy(pc):
+        if is_non_huawei_fuzzy(pc) and ("merek lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc):
             typo_note = ""
             if "buka" in pc: typo_note = f'(Oke Kak, "{original_text}" maksudnya *bukan Huawei* ya 😉)\n\n'
             CHAT_STATE[phone] = ""
@@ -227,10 +257,10 @@ def tanya_ai(phone, pesan_customer):
 Boleh tau modemnya apa Kak?
 
 Jawab aja santai:
-- *Ya / Huawei* -> Kalo modemnya Huawei (HG8145V5 / HG8245)
-- *Bukan / Tidak / Merek lain* -> Kalo modemnya ZTE / Fiberhome / merek lain
+- *Huawei* -> Kalo modemnya Huawei (HG8145V5 / HG8245)
+- *Merek lain* -> Kalo modemnya ZTE / Fiberhome / merek lain
 
-Biar ARA jelasin sesuai modemnya ya Kak, soalnya beda cara loginnya 🙏{DISCLAIMER}"""
+Ketik *Huawei* atau *Merek lain* ya Kak, biar ARA jelasin sesuai modemnya 🙏{DISCLAIMER}"""
 
     if is_huawei_fuzzy(pc) and len(pc) < 20:
         typo_note = ""
@@ -249,21 +279,17 @@ Biar ARA jelasin sesuai modemnya ya Kak, soalnya beda cara loginnya 🙏{DISCLAI
             CHAT_STATE[phone] = "awaiting_modem_type"
             return f"""Oke Kak {nama}, modemnya *bukan Huawei / merek lain* ya? 😉
 
-Mau ganti password wifi kah Kak? Jawab *Ya* kalo iya, biar ARA jelasin caranya 🙏{DISCLAIMER}"""
+Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain* kalau ZTE / Fiberhome ya Kak 🙏{DISCLAIMER}"""
 
-    billing=is_billing_question(pesan_customer)
-    if billing:
+    if "pasang" in pc or "daftar" in pc or "pendaftaran" in pc:
         CHAT_STATE[phone] = ""
-        system_prompt=f"Kamu ARA AraNet. User Kak {nama}. INI TAGIHAN, kasih link https://wiku.app/member/223825251. Pesan: \"{pesan_customer}\""
-    else:
-        if "pasang" in pc or "daftar" in pc or "pendaftaran" in pc:
-            CHAT_STATE[phone] = ""
-            return get_pasang_baru_guide(nama)
-        system_prompt=f"""
+        return get_pasang_baru_guide(nama)
+
+    system_prompt=f"""
 Kamu ARA AraNet. User Kak {nama}. Bahasa santai, tidak kaku.
 HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
 HARAM SEBUT modem router umum jika soal pasang baru, harus pakai data resmi AraNet.
-Jawab singkat 3-4 baris.
+Jawab singkat 3-4 baris saja, maks 50 kata.
 Pesan: "{pesan_customer}"
 Riwayat: {riwayat[-2:]}
 """
@@ -271,10 +297,10 @@ Riwayat: {riwayat[-2:]}
     messages.extend(riwayat[-8:])
     messages.append({"role":"user","content":pesan_customer})
     try:
-        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.3, max_tokens=400)
+        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.3, max_tokens=150)
         ans=comp.choices[0].message.content.strip()
         if len(ans) < 15: ans = f"Baik Kak {nama}, bisa dijelaskan kendala jaringannya Kak? Ada lampu merah di modem? 🙏"
-        if not billing and "wiku" in ans.lower(): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
+        if "wiku" in ans.lower(): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
         if ("modem dan router" in ans.lower() and "pasang" in pc) or ("rp 50.000" in ans.lower() and "pasang" in pc):
             return get_pasang_baru_guide(nama)
         if DISCLAIMER.strip() not in ans: ans = ans + DISCLAIMER
@@ -289,9 +315,11 @@ Riwayat: {riwayat[-2:]}
         return f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}"
 
 @app.route('/')
-def home(): return f"AraNet V23 - Max HP Perangkat - {len(load_learning())} belajar"
+def home(): return f"AraNet V25 - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
+@app.route('/admin-mode')
+def lihat_admin(): return jsonify({"total": len(ADMIN_MODE), "data": {k: str(v) for k,v in ADMIN_MODE.items()}})
 @app.route('/webhook', methods=['GET','POST'])
 def webhook():
     if request.method=='GET': return request.args.get('hub.challenge') or "ok", 200
@@ -306,17 +334,44 @@ def webhook():
         if not phone or not text: return jsonify({"status":"ok"}),200
         if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
         tc=str(text).strip()
+        tc_low=tc.lower()
+
+        if tc_low in ["lanjut ai","lanjut","ai lagi","balas ai"]:
+            if phone in ADMIN_MODE: del ADMIN_MODE[phone]
+            CHAT_STATE[phone] = ""
+            reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')}, ARA lanjut balas lagi ya 🙏 Ada yang bisa ARA bantu?{DISCLAIMER}"
+            url="https://chat.api.co.id/api/v1/public/messages/send"
+            headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
+            payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
+            requests.post(url, headers=headers, json=payload, timeout=20)
+            return jsonify({"status":"ok"}),200
+
+        if is_admin_command(tc):
+            sampai=set_admin_mode(phone)
+            CHAT_STATE[phone] = ""
+            reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍\n\nMulai sekarang Kakak bicara langsung dengan *Admin AraNet* ya.\nARA tidak akan balas chat Kakak lagi sampai jam *00.00* malam ini.\nBesok ARA balas lagi otomatis.\n\nSilakan lanjut chat sama Admin ya Kak 🙏"
+            url="https://chat.api.co.id/api/v1/public/messages/send"
+            headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
+            payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
+            requests.post(url, headers=headers, json=payload, timeout=20)
+            print(f"ADMIN MODE ON: {phone} sampai {sampai}")
+            return jsonify({"status":"ok"}),200
+
+        if is_admin_mode(phone):
+            print(f"ADMIN MODE -> AI DIAM: {phone} | {tc}")
+            return jsonify({"status":"admin_mode"}),200
+
         if not is_wifi_related(tc):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
-        tc_low=tc.lower()
+
         if tc_low in ["menu","start","ara","0","kembali"]:
             CHAT_STATE[phone] = ""
-            reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket{DISCLAIMER}"
-        elif tc_low in ["1","2","3","4"]:
+            reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket\n5️⃣ Bicara dengan Admin\n\nKetik angka / ketik *admin* kalau mau bicara langsung sama Admin ya{DISCLAIMER}"
+        elif tc_low in ["1","2","3","4","5"]:
             if tc_low=="1": 
                 CHAT_STATE[phone] = ""
-                reply=f"Tagihan Kak 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya.{DISCLAIMER}"
+                reply=get_tagihan_guide(NAMA_CUSTOMER.get(phone,""))
             elif tc_low=="2": 
                 CHAT_STATE[phone] = ""
                 reply=f"Siap Kak, apakah ada lampu merah LOS/PON di modem Kak? 🔴{DISCLAIMER}"
@@ -324,9 +379,13 @@ def webhook():
                 reply=get_pasang_baru_guide(NAMA_CUSTOMER.get(phone,""))
             elif tc_low=="4":
                 reply=get_pasang_baru_guide(NAMA_CUSTOMER.get(phone,""))
+            elif tc_low=="5":
+                sampai=set_admin_mode(phone)
+                reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍\n\nMulai sekarang Kakak bicara langsung dengan *Admin AraNet* ya.\nARA tidak akan balas lagi sampai jam *00.00* malam ini.\n\nSilakan lanjut chat sama Admin ya Kak 🙏"
+                print(f"ADMIN MODE ON via menu 5: {phone} sampai {sampai}")
         else:
             if tc_low in ["halo","hai","hi","halo kak","halo min"]:
-                reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏 Ada yang bisa ARA bantu hari ini?{DISCLAIMER}"
+                reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏 Ada yang bisa ARA bantu hari ini?\n\nKetik *menu* buat pilihan, atau ketik *admin* kalau mau bicara langsung sama Admin.{DISCLAIMER}"
             else:
                 reply=tanya_ai(phone, tc)
         if reply:
