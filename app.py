@@ -58,6 +58,8 @@ def is_non_huawei(pesan):
     if "merek lain" in p or "merk lain" in p or "selain huawei" in p or "zte" in p or "fiberhome" in p:return True
     if p.strip() in ["bukan","tidak","tdk","ga","gak","no","buka","merek lain","merk lain","lain","lainnya","bukan huawei"]:return True
     return False
+def is_tdk_tau(p):
+    return any(k in p for k in ["tdk tau","tidak tau","tak tau","ga tau","gak tau","nggak tau","ndak tau","tdk tahu","tidak tahu","gak tahu","nggak tahu","kurang tau","kurang tahu","bingung"])
 def is_pasang(pesan):
     p=pesan.lower();return any(k in p for k in ["pasang wifi","pasang baru","mau pasang","ingin pasang","daftar wifi","pasang dirumah","pasang di rumah","pendaftaran","biaya pasang","berapa biaya","biaya perbulan","biaya bulanan","harga pasang"])
 def load_learning():
@@ -85,8 +87,8 @@ def is_wifi(pesan,phone=None):
     p=pesan.lower()
     if is_pasang(p):return True
     if is_huawei(p) or is_non_huawei(p):return True
-    if "samping" in p or "antena" in p:return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","antena samping","antena atas","antena bawah"]:return True
+    if "samping" in p or "antena" in p or is_tdk_tau(p):return True
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","tdk tau","tidak tau"]:return True
     if any(k in p for k in WIFI+BILL):return True
     if phone and CHAT_MEMORY.get(phone):return True
     if CHAT_STATE.get(phone):return True
@@ -111,9 +113,7 @@ def tanya_gambar(phone,img,cap=""):
             img_data=f"data:image/jpeg;base64,{base64.b64encode(r.content).decode()}";print(f"GAMBAR OK {len(r.content)}")
         else:print(f"GAMBAR GAGAL {r.status_code} {img[:120]}")
     except Exception as e:print(f"GAMBAR ERROR {e}")
-    prompt=f"""Kamu ARA AraNet. Lihat gambar modem ini.
-AJARAN: Antena di SAMPING kiri/kanan tegak = HUAWEI 5V5. Antena di ATAS/BAWAH = MEREK LAIN ZTE/Fiberhome.
-Sebut lampu LOS merah/hijau. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
+    prompt=f"""Kamu ARA AraNet. Lihat gambar modem ini. Antena di SAMPING = HUAWEI 5V5. Antena di ATAS/BAWAH = MEREK LAIN. Sebut LOS merah/hijau. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
     for model in [VISION_MODEL,"meta-llama/llama-3.2-11b-vision-preview","meta-llama/llama-3.2-90b-vision-preview","meta-llama/llama-4-scout-17b-16e-instruct"]:
         try:
             c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img_data}}]}],temperature=0.3,max_tokens=250)
@@ -122,14 +122,14 @@ Sebut lampu LOS merah/hijau. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 bar
                 if state=="awaiting_modem_type":
                     low=ans.lower()
                     if "huawei" in low and "zte" not in low:
-                        CHAT_STATE[phone]="";t=guide_huawei(nama,"(Dari fotonya *Huawei 5v5* ya, antenanya di samping itu 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
+                        CHAT_STATE[phone]="";t=guide_huawei(nama,"(Dari fotonya *Huawei 5v5* ya 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
                     if "zte" in low or "fiberhome" in low:
                         CHAT_STATE[phone]="";t=guide_non(nama,"(Dari fotonya *selain Huawei* ya 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
                 if DISCLAIMER.strip() not in ans:ans+=DISCLAIMER
                 simpan(phone,cap or "[foto]",ans);return ans
         except Exception as e:print(f"VISION ERROR {model}: {e}")
     CHAT_STATE[phone]="awaiting_modem_type"
-    fb=f"Siap Kak {nama}, foto sudah diterima 📸\n\nARA belum bisa lihat mereknya dari foto Kak, bantu ARA ya:\nAntenanya di *samping* atau di *atas/bawah* Kak?\n\n- Ketik *antena samping* kalau di samping kiri/kanan, itu kemungkinan *Huawei 5v5*\n- Ketik *antena atas* kalau di atas/bawah, itu kemungkinan *Merek lain*{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
+    fb=f"Siap Kak {nama}, foto sudah diterima 📸 Itu *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
 def tanya_ai(phone,pesan):
     if not client:return None
     nb=cari_nama(pesan)
@@ -141,14 +141,16 @@ def tanya_ai(phone,pesan):
     if is_bill(pesan):CHAT_STATE[phone]="";return jawab(guide_tagihan(nama))
     if state=="awaiting_modem_type":
         if "samping" in pc:
-            CHAT_STATE[phone]="";return jawab(guide_huawei(nama,"(Oke Kak, antena samping itu *Huawei 5v5* ya 😉)\n\n"))
+            CHAT_STATE[phone]="";return jawab(guide_huawei(nama,"(Oke Kak, antena samping itu *Huawei* ya 😉)\n\n"))
         if "atas" in pc or "bawah" in pc:
             CHAT_STATE[phone]="";return jawab(guide_non(nama,"(Oke Kak, antena atas/bawah itu *Merek lain* ya 😉)\n\n"))
+        if is_tdk_tau(pc):
+            return jawab(f"Oke Kak {nama}, tidak apa-apa 😊\n\nLihat antenanya saja Kak:\n- Kalau antena di *samping* kiri/kanan, itu *Huawei*\n- Kalau antena di *atas* / *bawah*, itu *Merek lain*\n\nCoba lihat sekarang Kak, antenanya di samping atau di atas/bawah?\nHabis itu ketik *Huawei* / *Merek lain* ya Kak{DISCLAIMER}")
         if is_huawei(pc) and "bukan" not in pc and "merek lain" not in pc:
             CHAT_STATE[phone]="";return jawab(guide_huawei(nama,f'(Maksud "{orig}" itu *Huawei* ya 😉)\n\n' if "huawai" in pc else ""))
         if "merek lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc or pc.strip() in ["merek lain","merk lain","lain","zte","fiberhome"]:
             CHAT_STATE[phone]="";return jawab(guide_non(nama,f'(Oke "{orig}" berarti *selain Huawei* ya 😉)\n\n' if "merek lain" in pc else ""))
-        return jawab(f"Siap Kak {nama}, jawab *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya 🙏\n\nLihat antenanya Kak, di samping atau di atas/bawah?{DISCLAIMER}")
+        return jawab(f"Siap Kak {nama}, itu *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya{DISCLAIMER}")
     if is_non_huawei(pc) and any(k in pc for k in ["paswot","password","paswor","cara","ganti"]):
         CHAT_STATE[phone]="";return jawab(guide_non(nama))
     if "lampu merah" in pc or "los merah" in pc or ("merah" in pc and ("lampu" in pc or "modem" in pc)):
@@ -158,10 +160,10 @@ def tanya_ai(phone,pesan):
         if is_non_huawei(pc) and ("merek lain" in pc or "zte" in pc or "fiberhome" in pc):
             CHAT_STATE[phone]="";return jawab(guide_non(nama))
         CHAT_STATE[phone]="awaiting_modem_type"
-        return jawab(f"Siap Kak {nama}, mau ganti password ya 📶\n\nKalau tidak tau modemnya apa, lihat antenanya Kak:\n\n- *Huawei* -> Kalau tulisannya Huawei / HG8145V5\n- *Merek lain* -> Kalau ZTE / Fiberhome\n\nAtau jawab gini saja Kak:\n- *antena samping* -> Antena di samping kiri/kanan, itu kemungkinan *Huawei 5v5*\n- *antena atas* -> Antena di atas / di bawah, itu kemungkinan *Merek lain*\n\nKetik *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya Kak{DISCLAIMER}")
+        return jawab(f"Siap Kak {nama}, mau ganti password ya 📶 Itu *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya{DISCLAIMER}")
     if is_huawei(pc) and len(pc)<20:CHAT_STATE[phone]="";return jawab(guide_huawei(nama))
     if is_non_huawei(pc) and len(pc)<25:
-        CHAT_STATE[phone]="awaiting_modem_type";return jawab(f"Oke Kak {nama}, bukan Huawei ya? 😉 Mau ganti password? Ketik *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya{DISCLAIMER}")
+        CHAT_STATE[phone]="awaiting_modem_type";return jawab(f"Oke Kak {nama}, bukan Huawei ya? 😉 Mau ganti password? Ketik *Huawei/Merek lain* ya{DISCLAIMER}")
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
     web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
@@ -177,7 +179,7 @@ def tanya_ai(phone,pesan):
     except Exception as e:
         print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V32 AntenaSamping - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V33 Simpel - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
