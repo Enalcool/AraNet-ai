@@ -99,9 +99,9 @@ def cari_nama(pesan):
 def guide_huawei(n,t=""):
     return f"""{t}Oke siap Kak {n} , modemnya *Huawei* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.100.1*\n2. Login:\n   Username: *root*\n   Password: *root1234*\n   (huruf kecil semua ya)\n3. Abis masuk, pilih menu *Advanced* di atas -> *WLAN* -> *2.4G Basic Network*\n   -> Pilih *SSID Index 1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih yang ada tulisan ARA.NET / Index 2, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Advanced -> WLAN* -> *2.4G Advanced Network* -> Pilih *Index 1* yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *Advanced -> WLAN -> 5G Basic Network & 5G Advanced Network* -> Pilih *Index 1* (wifi rumah 5G) -> Ganti juga biar sama\n6. Klik *Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / Index 2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
 def guide_non(n,t=""):
-    return f"""{t}Oke siap Kak {n} , modemnya *Merek lain* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.1.1*\n2. Login:\n   Username: *user*\n   Password: *user*\n   (huruf kecil semua ya, kalau tidak bisa coba *admin/admin*)\n3. Abis masuk, pilih menu *Network* -> *WLAN* -> *SSID Settings*\n   -> Pilih *SSID1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih SSID2 yang ada tulisan ARA.NET, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Network -> WLAN -> Security* -> Pilih *SSID1* yang sama -> *WPA Passphrase* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *SSID1 5G* -> Ganti juga biar sama\n6. Klik *Save / Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / SSID2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
+    return f"""{t}Oke siap Kak {n} , modemnya *Merek lain* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.1.1*\n2. Login:\n   Username: *user*\n   Password: *user*\n   (huruf kecil semua ya, kalo tidak bisa coba *admin / admin*)\n3. Abis masuk, pilih menu *Network* di atas -> *WLAN* -> *SSID Settings*\n   -> Pilih *SSID1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih SSID2 yang ada tulisan ARA.NET, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Network -> WLAN* -> *Security* -> Pilih *SSID1* yang sama -> *WPA Passphrase* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *Network -> WLAN -> SSID Settings 5G & Security 5G* -> Pilih *SSID1* (wifi rumah 5G) -> Ganti juga biar sama\n6. Klik *Save / Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / SSID2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
 def guide_pasang(n):
-    return f"Siap Kak {n}, mau pasang AraNet ya? 📶\n*Pasang baru Rp500.000* sudah termasuk 1 bulan!\n1️⃣Rp170rb/bln max3HP 2️⃣Rp200rb/bln ⭐max5HP 3️⃣Rp250rb/bln max7HP\nMau paket mana Kak? Kirim 📍Alamat+Shareloc+📸Foto rumah ya{DISCLAIMER}"
+    return f"Siap Kak {n}, mau pasang AraNet ya? 📶\n\n*Pasang baru Rp500.000* sudah termasuk 1 bulan!\n\nPilih paketnya Kak:\n1️⃣ *Rp170rb/bln*\n   max 3 HP, cocok buat rumahan kecil\n\n2️⃣ *Rp200rb/bln* ⭐ *Paling laris*\n   max 5 HP, cocok buat keluarga\n\n3️⃣ *Rp250rb/bln*\n   max 7 HP, cocok buat rame / kos / usaha\n\nMau paket mana Kak?\n\nKalau sudah pilih, kirim ya Kak:\n📍 Alamat lengkap rumah Kak\n📌 Shareloc Kak\n📸 Foto rumah Kak\n\nNanti Admin bantu cek lokasi dan jadwalkan pemasangannya ya Kak 🙏{DISCLAIMER}"
 def guide_tagihan(n):
     return f"Siap Kak {n}, link tagihan 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
 def tanya_gambar(phone,img,cap=""):
@@ -167,7 +167,7 @@ def tanya_ai(phone,pesan):
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
     web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
-    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+Foto+Shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
+    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
     msgs=[{"role":"system","content":sysp}]+riw[-10:]+[{"role":"user","content":pesan}]
     try:
         c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=250)
@@ -179,7 +179,7 @@ def tanya_ai(phone,pesan):
     except Exception as e:
         print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V34 Panjang - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V36 Rapi - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
