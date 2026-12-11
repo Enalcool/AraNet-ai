@@ -97,9 +97,9 @@ def is_bill(pesan):return any(k in pesan.lower() for k in BILL)
 def cari_nama(pesan):
     m=re.search(r"nama sy ([a-z]{3,15})",pesan.lower());return m.group(1).title() if m else None
 def guide_huawei(n,t=""):
-    return f"""{t}Oke Kak {n}, modem *Huawei* ya 📶\n1.Buka *192.168.100.1* Login *root/root1234*\n2.*Advanced->WLAN->2.4G Basic* Pilih *Index 1* JANGAN ARA.NET/Index2\n3.*Advanced->WLAN->2.4G Advanced* Index1 *WPA PreSharedKey* ganti password min8\n4.Kalau ada 5G ulangi di 5G Index1\n5.Klik *Apply* restart sendiri\nGimana Kak berhasil?{DISCLAIMER}"""
+    return f"""{t}Oke siap Kak {n} , modemnya *Huawei* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.100.1*\n2. Login:\n   Username: *root*\n   Password: *root1234*\n   (huruf kecil semua ya)\n3. Abis masuk, pilih menu *Advanced* di atas -> *WLAN* -> *2.4G Basic Network*\n   -> Pilih *SSID Index 1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih yang ada tulisan ARA.NET / Index 2, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Advanced -> WLAN* -> *2.4G Advanced Network* -> Pilih *Index 1* yang sama -> *WPA PreSharedKey* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *Advanced -> WLAN -> 5G Basic Network & 5G Advanced Network* -> Pilih *Index 1* (wifi rumah 5G) -> Ganti juga biar sama\n6. Klik *Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / Index 2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
 def guide_non(n,t=""):
-    return f"""{t}Oke Kak {n}, modem *selain Huawei ZTE/Fiberhome* ya 📶\n1.Buka *192.168.1.1* Login *user/user*\n2.*Network->WLAN->SSID Settings* Pilih *SSID1* JANGAN ARA.NET/SSID2\n3.*Security* SSID1 *WPA Passphrase* ganti password min8\n4.Kalau ada 5G sama di SSID1 5G\n5.Klik *Save*\nGimana Kak berhasil?{DISCLAIMER}"""
+    return f"""{t}Oke siap Kak {n} , modemnya *Merek lain* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.1.1*\n2. Login:\n   Username: *user*\n   Password: *user*\n   (huruf kecil semua ya, kalau tidak bisa coba *admin/admin*)\n3. Abis masuk, pilih menu *Network* -> *WLAN* -> *SSID Settings*\n   -> Pilih *SSID1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih SSID2 yang ada tulisan ARA.NET, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Network -> WLAN -> Security* -> Pilih *SSID1* yang sama -> *WPA Passphrase* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *SSID1 5G* -> Ganti juga biar sama\n6. Klik *Save / Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / SSID2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
 def guide_pasang(n):
     return f"Siap Kak {n}, mau pasang AraNet ya? 📶\n*Pasang baru Rp500.000* sudah termasuk 1 bulan!\n1️⃣Rp170rb/bln max3HP 2️⃣Rp200rb/bln ⭐max5HP 3️⃣Rp250rb/bln max7HP\nMau paket mana Kak? Kirim 📍Alamat+Shareloc+📸Foto rumah ya{DISCLAIMER}"
 def guide_tagihan(n):
@@ -147,7 +147,7 @@ def tanya_ai(phone,pesan):
         if is_tdk_tau(pc):
             return jawab(f"Oke Kak {nama}, tidak apa-apa 😊\n\nLihat antenanya saja Kak:\n- Kalau antena di *samping* kiri/kanan, itu *Huawei*\n- Kalau antena di *atas* / *bawah*, itu *Merek lain*\n\nCoba lihat sekarang Kak, antenanya di samping atau di atas/bawah?\nHabis itu ketik *Huawei* / *Merek lain* ya Kak{DISCLAIMER}")
         if is_huawei(pc) and "bukan" not in pc and "merek lain" not in pc:
-            CHAT_STATE[phone]="";return jawab(guide_huawei(nama,f'(Maksud "{orig}" itu *Huawei* ya 😉)\n\n' if "huawai" in pc else ""))
+            CHAT_STATE[phone]="";return jawab(guide_huawei(nama,f'(Maksud Kak "{orig}" itu *Huawei* ya 😉)\n\n' if "huawai" in pc else ""))
         if "merek lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc or pc.strip() in ["merek lain","merk lain","lain","zte","fiberhome"]:
             CHAT_STATE[phone]="";return jawab(guide_non(nama,f'(Oke "{orig}" berarti *selain Huawei* ya 😉)\n\n' if "merek lain" in pc else ""))
         return jawab(f"Siap Kak {nama}, itu *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya{DISCLAIMER}")
@@ -167,7 +167,7 @@ def tanya_ai(phone,pesan):
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
     web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
-    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
+    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+Foto+Shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
     msgs=[{"role":"system","content":sysp}]+riw[-10:]+[{"role":"user","content":pesan}]
     try:
         c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=250)
@@ -179,7 +179,7 @@ def tanya_ai(phone,pesan):
     except Exception as e:
         print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V33 Simpel - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V34 Panjang - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
