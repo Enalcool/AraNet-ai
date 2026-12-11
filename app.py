@@ -11,6 +11,7 @@ app = Flask(__name__)
 GROQ_KEY = os.environ.get("GROQ_API_KEY","").strip()
 client = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 API_CO_KEY = os.environ.get("API_CO_ID_KEY","").strip()
+TAVILY_KEY = os.environ.get("TAVILY_API_KEY","").strip()
 
 CHAT_MEMORY = {}
 NAMA_CUSTOMER = {}
@@ -47,13 +48,49 @@ def is_admin_command(pesan):
     return p in ["admin","bicara admin","mau admin","ketik admin","panggil admin","admin kak","min admin"] or p.startswith("admin ")
 
 def simpan_memory(phone, user_text, ai_text):
-    # V27: SEMUA chat dicatat, biar AI ingat konteksnya
     try:
         riwayat = CHAT_MEMORY.get(phone, [])
         riwayat.append({"role":"user","content":user_text})
         riwayat.append({"role":"assistant","content":ai_text})
         CHAT_MEMORY[phone] = riwayat[-20:]
     except: pass
+
+def cari_internet(query):
+    # V28: Cari dulu ke internet publik, baru AI rangkum
+    # 1. Kalau ada Tavily, pakai Tavily (paling bersih)
+    if TAVILY_KEY:
+        try:
+            r = requests.post("https://api.tavily.com/search", json={
+                "api_key": TAVILY_KEY, "query": query, "max_results": 3, "include_answer": True
+            }, timeout=15)
+            if r.status_code == 200:
+                data = r.json()
+                hasil = []
+                if data.get("answer"): hasil.append(data["answer"])
+                for x in data.get("results", [])[:3]:
+                    if x.get("content"): hasil.append(x["content"][:600])
+                if hasil: return "\n".join(hasil)[:2000]
+        except Exception as e:
+            print(f"TAVILY ERROR {e}")
+    # 2. Gratis tanpa daftar: DuckDuckGo Lite
+    try:
+        headers = {"User-Agent": "Mozilla/5.0"}
+        r = requests.get("https://lite.duckduckgo.com/lite/", params={"q": query}, headers=headers, timeout=15)
+        if r.status_code == 200:
+            text = re.sub(r"<[^>]+>", " ", r.text)
+            text = re.sub(r"\s+", " ", text)
+            # ambil potongan yang ada kata kuncinya saja
+            potongan = []
+            for kata in ["lemot","lambat","wifi","router","modem","LOS","koneksi","internet"]:
+                idx = text.lower().find(kata)
+                if idx != -1:
+                    potongan.append(text[max(0,idx-100):idx+400])
+                if len(potongan) >= 3: break
+            if potongan: return " ".join(potongan)[:2000]
+            return text[:2000]
+    except Exception as e:
+        print(f"DDG ERROR {e}")
+    return ""
 
 def is_huawei_fuzzy(pesan):
     p = pesan.lower()
@@ -113,7 +150,6 @@ def is_wifi_related(pesan, phone=None):
     if is_huawei_fuzzy(p) or is_non_huawei_fuzzy(p): return True
     if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","pagi","siang","huawei","bukan huawei","huawai","huwai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","nggak ada","ada merah","ada kak"]: return True
     if any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS): return True
-    # V27: Kalau sudah ada riwayat ngobrol, chat pendek tetap diloloskan biar AI bisa mikir dari konteks
     if phone and CHAT_MEMORY.get(phone): return True
     if CHAT_STATE.get(phone): return True
     return False
@@ -205,7 +241,6 @@ def tanya_ai(phone, pesan_customer):
     pc=pesan_customer.lower()
     original_text = pesan_customer.strip()
 
-    # helper biar semua jawaban manual juga dicatat ke ingatan AI
     def jawab(teks):
         simpan_memory(phone, pesan_customer, teks)
         return teks
@@ -298,18 +333,33 @@ Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain*
         CHAT_STATE[phone] = ""
         return jawab(get_pasang_baru_guide(nama))
 
-    # === V27 INTERAKTIF: AI mikir dari riwayat ===
+    # === V28: CARI INTERNET DULU, BARU AI JAWAB ===
+    query_web = pesan_customer
+    if "lemot" in pc or "lambat" in pc or "lelet" in pc:
+        query_web = "wifi lemot penyebab dan cara mengatasi router modem"
+    elif "sering" in pc and "lemot" in pc:
+        query_web = "wifi sering lemot penyebab cara mengatasi"
+    hasil_web = cari_internet(query_web)
+    print(f"WEB SEARCH [{query_web}] -> {hasil_web[:200] if hasil_web else 'KOSONG'}")
+
     system_prompt=f"""
 Kamu ARA AI dari AraNet. User Kak {nama}. Bahasa santai, tidak kaku, seperti admin WA beneran.
-Kamu HARUS baca riwayat chat di bawah dan JANGAN tanya ulang yang sudah ditanya.
-Aturan penting:
-- Kalau user bilang lemot/lambat/gangguan: tanya dulu ada lampu merah LOS/PON tidak. JANGAN langsung suruh cabut colok sebelum tanya itu.
-- Kalau di riwayat kamu sudah tanya lampu merah dan user jawab "tdk ada / tidak ada / ga ada": LANGSUNG lanjut suruh cabut adaptor modem 10 detik, colok lagi, tunggu 2 menit sampai lampu hijau. Jangan tanya lampu merah lagi.
-- Kalau user jawab "ada merah": langsung suruh jangan tekuk kabel kuning, cabut colok 10 detik, kalau masih merah kirim ID + foto modem + shareloc.
-- Kalau user jawab pendek "ya / tidak / oke / tdk ada": lihat riwayat terakhir kamu tanya apa, jawab sesuai itu. Jangan nebak topik baru.
-- HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
-- HARAM SEBUT modem router umum jika soal pasang baru.
-- Jawab singkat 3-5 baris, maks 70 kata, nyambung dengan chat sebelumnya.
+Kamu HARUS baca riwayat dan JANGAN tanya ulang yang sudah ditanya.
+JANGAN jawab muter-muter "bisa dijelaskan kendala?" kalau user sudah bilang lemot. Jelaskan langsung.
+
+Aturan lemot:
+- Kalau user bilang lemot: JELASKAN penyebabnya (jauh dari modem, banyak yang pakai, kabel, server) + tanya ada lampu merah LOS tidak. Contoh: "Lemot bisa karena... Coba cek ada lampu merah tidak Kak?"
+- Kalau di riwayat kamu sudah tanya lampu merah dan user jawab "tdk ada": LANGSUNG lanjut suruh cabut adaptor 10 detik, colok lagi, tunggu 2 menit. Jangan tanya lampu merah lagi.
+- Kalau user jawab "ada merah": suruh jangan tekuk kabel kuning, cabut colok, kalau masih merah kirim ID + foto + shareloc.
+- Kalau user jawab pendek "ya/tidak/oke/tdk ada": lihat riwayat, jawab sesuai itu.
+
+HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
+HARAM SEBUT modem router umum jika soal pasang baru.
+Jawab 4-6 baris, jelas, nyambung, JANGAN pendek 1 baris.
+
+Hasil cari internet (pakai ini sebagai bahan, rangkum pakai bahasa santai, jangan copy mentah):
+{hasil_web if hasil_web else "Tidak ada hasil web, jawab pakai pengetahuanmu tentang wifi tapi tetap jelaskan, jangan muter."}
+
 Riwayat terakhir: {riwayat[-10:]}
 Pesan terakhir user: "{pesan_customer}"
 """
@@ -317,9 +367,11 @@ Pesan terakhir user: "{pesan_customer}"
     messages.extend(riwayat[-10:])
     messages.append({"role":"user","content":pesan_customer})
     try:
-        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=200)
+        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=250)
         ans=comp.choices[0].message.content.strip()
-        if len(ans) < 15: ans = f"Baik Kak {nama}, bisa dijelaskan kendala jaringannya Kak? Ada lampu merah di modem? 🙏"
+        if len(ans) < 30:
+            # V28: jangan ganti jadi pertanyaan muter lagi, tapi jelaskan lemot
+            ans = f"Baik Kak {nama}, wifi lemot itu biasanya karena jauh dari modem, banyak perangkat, atau ada gangguan sinyal Kak.\n\nCoba dulu cabut adaptor modem 10 detik, colok lagi tunggu 2 menit ya. Ada lampu merah LOS di modem tidak Kak?{DISCLAIMER}"
         if "wiku" in ans.lower() and not is_billing_question(pesan_customer): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
         if ("modem dan router" in ans.lower() and "pasang" in pc) or ("rp 50.000" in ans.lower() and "pasang" in pc):
             return jawab(get_pasang_baru_guide(nama))
@@ -330,10 +382,10 @@ Pesan terakhir user: "{pesan_customer}"
         print(f"AI ERROR {e}")
         if is_pasang_baru(pc):
             return jawab(get_pasang_baru_guide(nama))
-        return jawab(f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}")
+        return jawab(f"Baik Kak {nama}, wifi lemot bisa karena jauh dari modem atau ada gangguan Kak. Coba cabut adaptor 10 detik ya, ada lampu merah tidak? Kalau masih lemot kirim ID + foto modem ya{DISCLAIMER}")
 
 @app.route('/')
-def home(): return f"AraNet V27 Interaktif - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
+def home(): return f"AraNet V28 Internet - Admin {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 @app.route('/admin-mode')
