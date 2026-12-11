@@ -11,7 +11,7 @@ TAVILY_KEY=os.environ.get("TAVILY_API_KEY","").strip()
 VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-3.2-11b-vision-preview").strip()
 CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
-WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","alamat","shareloc","teknisi","aranet","id pelanggan","foto"]
+WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","alamat","shareloc","teknisi","aranet","id pelanggan","foto","antena","samping"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 def is_admin_mode(p):
@@ -85,7 +85,8 @@ def is_wifi(pesan,phone=None):
     p=pesan.lower()
     if is_pasang(p):return True
     if is_huawei(p) or is_non_huawei(p):return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5"]:return True
+    if "samping" in p or "antena" in p:return True
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","antena samping","antena atas","antena bawah"]:return True
     if any(k in p for k in WIFI+BILL):return True
     if phone and CHAT_MEMORY.get(phone):return True
     if CHAT_STATE.get(phone):return True
@@ -111,15 +112,8 @@ def tanya_gambar(phone,img,cap=""):
         else:print(f"GAMBAR GAGAL {r.status_code} {img[:120]}")
     except Exception as e:print(f"GAMBAR ERROR {e}")
     prompt=f"""Kamu ARA AraNet. Lihat gambar modem ini.
-AJARAN PENTING:
-- HUAWEI 5V5 / HG8145V5: Bodi putih kotak, ANTENA TEGAK DI SAMPING kanan/kiri pinggir, tulisan HUAWEI di depan. Kalau antena di samping = HUAWEI 5V5.
-- HUAWEI HG8245: Bodi putih, antena di BELAKANG, tulisan HUAWEI.
-- ZTE: Antena di TENGAH BELAKANG, tulisan ZTE.
-- FIBERHOME: Antena di belakang tengah, tulisan FiberHome.
-Kalau antena di samping tegak, tulis HUAWEI 5V5 di baris pertama.
-Sebut lampu LOS merah/hijau. Kalau LOS merah suruh cabut colok 10dtk jgn tekuk kabel kuning.
-Kalau foto rumah pasang baru bilang diterima minta shareloc.
-Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
+AJARAN: Antena di SAMPING kiri/kanan tegak = HUAWEI 5V5. Antena di ATAS/BAWAH = MEREK LAIN ZTE/Fiberhome.
+Sebut lampu LOS merah/hijau. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
     for model in [VISION_MODEL,"meta-llama/llama-3.2-11b-vision-preview","meta-llama/llama-3.2-90b-vision-preview","meta-llama/llama-4-scout-17b-16e-instruct"]:
         try:
             c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img_data}}]}],temperature=0.3,max_tokens=250)
@@ -134,7 +128,8 @@ Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
                 if DISCLAIMER.strip() not in ans:ans+=DISCLAIMER
                 simpan(phone,cap or "[foto]",ans);return ans
         except Exception as e:print(f"VISION ERROR {model}: {e}")
-    fb=f"Siap Kak {nama}, foto sudah diterima 📸 Itu Huawei atau merek lain Kak? Ketik *Huawei*/*Merek lain* ya{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
+    CHAT_STATE[phone]="awaiting_modem_type"
+    fb=f"Siap Kak {nama}, foto sudah diterima 📸\n\nARA belum bisa lihat mereknya dari foto Kak, bantu ARA ya:\nAntenanya di *samping* atau di *atas/bawah* Kak?\n\n- Ketik *antena samping* kalau di samping kiri/kanan, itu kemungkinan *Huawei 5v5*\n- Ketik *antena atas* kalau di atas/bawah, itu kemungkinan *Merek lain*{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
 def tanya_ai(phone,pesan):
     if not client:return None
     nb=cari_nama(pesan)
@@ -145,11 +140,15 @@ def tanya_ai(phone,pesan):
     if is_pasang(pc):CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if is_bill(pesan):CHAT_STATE[phone]="";return jawab(guide_tagihan(nama))
     if state=="awaiting_modem_type":
+        if "samping" in pc:
+            CHAT_STATE[phone]="";return jawab(guide_huawei(nama,"(Oke Kak, antena samping itu *Huawei 5v5* ya 😉)\n\n"))
+        if "atas" in pc or "bawah" in pc:
+            CHAT_STATE[phone]="";return jawab(guide_non(nama,"(Oke Kak, antena atas/bawah itu *Merek lain* ya 😉)\n\n"))
         if is_huawei(pc) and "bukan" not in pc and "merek lain" not in pc:
             CHAT_STATE[phone]="";return jawab(guide_huawei(nama,f'(Maksud "{orig}" itu *Huawei* ya 😉)\n\n' if "huawai" in pc else ""))
         if "merek lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc or pc.strip() in ["merek lain","merk lain","lain","zte","fiberhome"]:
             CHAT_STATE[phone]="";return jawab(guide_non(nama,f'(Oke "{orig}" berarti *selain Huawei* ya 😉)\n\n' if "merek lain" in pc else ""))
-        return jawab(f"Siap Kak {nama}, jawab *Huawei* atau *Merek lain* ya 🙏\n- *Huawei*\n- *Merek lain*{DISCLAIMER}")
+        return jawab(f"Siap Kak {nama}, jawab *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya 🙏\n\nLihat antenanya Kak, di samping atau di atas/bawah?{DISCLAIMER}")
     if is_non_huawei(pc) and any(k in pc for k in ["paswot","password","paswor","cara","ganti"]):
         CHAT_STATE[phone]="";return jawab(guide_non(nama))
     if "lampu merah" in pc or "los merah" in pc or ("merah" in pc and ("lampu" in pc or "modem" in pc)):
@@ -159,10 +158,10 @@ def tanya_ai(phone,pesan):
         if is_non_huawei(pc) and ("merek lain" in pc or "zte" in pc or "fiberhome" in pc):
             CHAT_STATE[phone]="";return jawab(guide_non(nama))
         CHAT_STATE[phone]="awaiting_modem_type"
-        return jawab(f"Siap Kak {nama}, mau ganti password ya 📶 Modemnya apa Kak?\nJawab santai:\n- *Huawei* -> Huawei HG8145V5/HG8245\n- *Merek lain* -> ZTE/Fiberhome/lain\nKetik *Huawei* atau *Merek lain* ya{DISCLAIMER}")
+        return jawab(f"Siap Kak {nama}, mau ganti password ya 📶\n\nKalau tidak tau modemnya apa, lihat antenanya Kak:\n\n- *Huawei* -> Kalau tulisannya Huawei / HG8145V5\n- *Merek lain* -> Kalau ZTE / Fiberhome\n\nAtau jawab gini saja Kak:\n- *antena samping* -> Antena di samping kiri/kanan, itu kemungkinan *Huawei 5v5*\n- *antena atas* -> Antena di atas / di bawah, itu kemungkinan *Merek lain*\n\nKetik *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya Kak{DISCLAIMER}")
     if is_huawei(pc) and len(pc)<20:CHAT_STATE[phone]="";return jawab(guide_huawei(nama))
     if is_non_huawei(pc) and len(pc)<25:
-        CHAT_STATE[phone]="awaiting_modem_type";return jawab(f"Oke Kak {nama}, bukan Huawei ya? 😉 Mau ganti password? Ketik *Huawei* atau *Merek lain* ya{DISCLAIMER}")
+        CHAT_STATE[phone]="awaiting_modem_type";return jawab(f"Oke Kak {nama}, bukan Huawei ya? 😉 Mau ganti password? Ketik *Huawei* / *Merek lain* / *antena samping* / *antena atas* ya{DISCLAIMER}")
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
     web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
@@ -178,7 +177,7 @@ def tanya_ai(phone,pesan):
     except Exception as e:
         print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V31 Huawei5v5 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V32 AntenaSamping - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
