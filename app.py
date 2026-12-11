@@ -12,6 +12,7 @@ GROQ_KEY = os.environ.get("GROQ_API_KEY","").strip()
 client = Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 API_CO_KEY = os.environ.get("API_CO_ID_KEY","").strip()
 TAVILY_KEY = os.environ.get("TAVILY_API_KEY","").strip()
+VISION_MODEL = os.environ.get("VISION_MODEL","meta-llama/llama-4-scout-17b-16e-instruct").strip()
 
 CHAT_MEMORY = {}
 NAMA_CUSTOMER = {}
@@ -25,7 +26,7 @@ WIFI_KEYWORDS = [
     "password","sandi","ssid","nama wifi","paswot","paswod","pasword","paswor","passwor","huawei","5v5","hg8245","hg8145","zte","fiberhome","5g",
     "paket","mbps","kecepatan","promo","harga","pasang","daftar","langganan",
     "gangguan","putus","mati","tidak ada internet","hilang","rusak","error","lampu",
-    "pindah","coverage","area","alamat","foto rumah","shareloc","teknisi","aranet","id pelanggan"
+    "pindah","coverage","area","alamat","foto rumah","shareloc","teknisi","aranet","id pelanggan","foto","gambar"
 ]
 BILLING_KEYWORDS = ["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER = "\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
@@ -56,8 +57,6 @@ def simpan_memory(phone, user_text, ai_text):
     except: pass
 
 def cari_internet(query):
-    # V28: Cari dulu ke internet publik, baru AI rangkum
-    # 1. Kalau ada Tavily, pakai Tavily (paling bersih)
     if TAVILY_KEY:
         try:
             r = requests.post("https://api.tavily.com/search", json={
@@ -72,14 +71,12 @@ def cari_internet(query):
                 if hasil: return "\n".join(hasil)[:2000]
         except Exception as e:
             print(f"TAVILY ERROR {e}")
-    # 2. Gratis tanpa daftar: DuckDuckGo Lite
     try:
         headers = {"User-Agent": "Mozilla/5.0"}
         r = requests.get("https://lite.duckduckgo.com/lite/", params={"q": query}, headers=headers, timeout=15)
         if r.status_code == 200:
             text = re.sub(r"<[^>]+>", " ", r.text)
             text = re.sub(r"\s+", " ", text)
-            # ambil potongan yang ada kata kuncinya saja
             potongan = []
             for kata in ["lemot","lambat","wifi","router","modem","LOS","koneksi","internet"]:
                 idx = text.lower().find(kata)
@@ -231,6 +228,55 @@ Nanti teknisi cek apakah sudah tercover area AraNet ya Kak 🙏{DISCLAIMER}"""
 def get_tagihan_guide(nama):
     return f"Siap Kak {nama}, ini link tagihan AraNet ya 📄\nhttps://wiku.app/member/223825251\nLogin pakai ID Pelanggan & Password Kakak ya.\n\nKalau sudah bayar, abaikan pesan tagihan ya Kak 🙏\n\nMau bicara langsung sama Admin? Ketik *admin*{DISCLAIMER}"
 
+def tanya_ai_gambar(phone, image_url, caption=""):
+    nama = NAMA_CUSTOMER.get(phone,"")
+    riwayat = CHAT_MEMORY.get(phone,[])
+    caption_text = caption.strip() if caption else ""
+    # Prompt khusus foto
+    prompt_text = f"""
+Kamu ARA AI AraNet. User Kak {nama}. Lihat gambar ini baik-baik.
+Kalau ini foto MODEM:
+- Sebutkan mereknya Huawei / ZTE / Fiberhome / tidak jelas
+- Sebutkan lampu apa saja yang nyala, terutama LOS/PON merah atau hijau
+- Kalau LOS merah: bilang kabel fiber putus/sinyal hilang, suruh cabut colok 10 detik, jangan tekuk kabel kuning, kirim ID + shareloc
+- Kalau semua hijau tapi lemot: bilang coba cabut colok, jauhkan dari tembok, dll
+Kalau ini foto RUMAH untuk pasang baru:
+- Bilang sudah diterima, nanti teknisi cek coverage, minta alamat + shareloc + mau paket yang mana
+Kalau ini SCREENSHOT error / struk / chat:
+- Baca tulisannya, jelaskan artinya
+Kalau tidak jelas: minta foto yang lebih dekat ke modemnya
+Jawab santai 4-6 baris, pakai bahasa WA, jangan kaku.
+Caption user: "{caption_text}"
+Riwayat: {riwayat[-6:]}
+"""
+    # Coba model vision, kalau gagal fallback ke model lain
+    model_coba = [VISION_MODEL, "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-3.2-11b-vision-preview"]
+    last_err = None
+    for model in model_coba:
+        if not model: continue
+        try:
+            comp = client.chat.completions.create(
+                model=model,
+                messages=[{"role":"user","content":[
+                    {"type":"text","text":prompt_text},
+                    {"type":"image_url","image_url":{"url":image_url}}
+                ]}],
+                temperature=0.3, max_tokens=250
+            )
+            ans = comp.choices[0].message.content.strip()
+            if ans and len(ans) > 20:
+                if DISCLAIMER.strip() not in ans: ans = ans + DISCLAIMER
+                simpan_memory(phone, caption_text if caption_text else "[Kirim foto modem]", ans)
+                return ans
+        except Exception as e:
+            last_err = e
+            print(f"VISION ERROR model {model}: {e}")
+            continue
+    # Fallback kalau vision tidak jalan: tetap balas, jangan diam
+    fallback = f"Siap Kak {nama}, fotonya sudah ARA terima ya 📸\n\nBiar ARA bantu lebih tepat, itu foto modemnya lampu LOS-nya merah atau hijau Kak? Terus modemnya Huawei atau merek lain?\n\nKetik *Huawei* atau *Merek lain* ya, sama kirim ID Pelanggan Kakak 🙏{DISCLAIMER}"
+    simpan_memory(phone, caption_text if caption_text else "[Kirim foto]", fallback)
+    return fallback
+
 def tanya_ai(phone, pesan_customer):
     if not client: return None
     nb=cari_nama(pesan_customer)
@@ -333,12 +379,9 @@ Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain*
         CHAT_STATE[phone] = ""
         return jawab(get_pasang_baru_guide(nama))
 
-    # === V28: CARI INTERNET DULU, BARU AI JAWAB ===
     query_web = pesan_customer
     if "lemot" in pc or "lambat" in pc or "lelet" in pc:
         query_web = "wifi lemot penyebab dan cara mengatasi router modem"
-    elif "sering" in pc and "lemot" in pc:
-        query_web = "wifi sering lemot penyebab cara mengatasi"
     hasil_web = cari_internet(query_web)
     print(f"WEB SEARCH [{query_web}] -> {hasil_web[:200] if hasil_web else 'KOSONG'}")
 
@@ -346,20 +389,16 @@ Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain*
 Kamu ARA AI dari AraNet. User Kak {nama}. Bahasa santai, tidak kaku, seperti admin WA beneran.
 Kamu HARUS baca riwayat dan JANGAN tanya ulang yang sudah ditanya.
 JANGAN jawab muter-muter "bisa dijelaskan kendala?" kalau user sudah bilang lemot. Jelaskan langsung.
-
 Aturan lemot:
-- Kalau user bilang lemot: JELASKAN penyebabnya (jauh dari modem, banyak yang pakai, kabel, server) + tanya ada lampu merah LOS tidak. Contoh: "Lemot bisa karena... Coba cek ada lampu merah tidak Kak?"
+- Kalau user bilang lemot: JELASKAN penyebabnya + tanya ada lampu merah LOS tidak.
 - Kalau di riwayat kamu sudah tanya lampu merah dan user jawab "tdk ada": LANGSUNG lanjut suruh cabut adaptor 10 detik, colok lagi, tunggu 2 menit. Jangan tanya lampu merah lagi.
 - Kalau user jawab "ada merah": suruh jangan tekuk kabel kuning, cabut colok, kalau masih merah kirim ID + foto + shareloc.
 - Kalau user jawab pendek "ya/tidak/oke/tdk ada": lihat riwayat, jawab sesuai itu.
-
 HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
 HARAM SEBUT modem router umum jika soal pasang baru.
-Jawab 4-6 baris, jelas, nyambung, JANGAN pendek 1 baris.
-
-Hasil cari internet (pakai ini sebagai bahan, rangkum pakai bahasa santai, jangan copy mentah):
-{hasil_web if hasil_web else "Tidak ada hasil web, jawab pakai pengetahuanmu tentang wifi tapi tetap jelaskan, jangan muter."}
-
+Jawab 4-6 baris, jelas, nyambung.
+Hasil cari internet (rangkum, jangan copy mentah):
+{hasil_web if hasil_web else "Tidak ada hasil web, jawab pakai pengetahuanmu tapi tetap jelaskan."}
 Riwayat terakhir: {riwayat[-10:]}
 Pesan terakhir user: "{pesan_customer}"
 """
@@ -370,7 +409,6 @@ Pesan terakhir user: "{pesan_customer}"
         comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=250)
         ans=comp.choices[0].message.content.strip()
         if len(ans) < 30:
-            # V28: jangan ganti jadi pertanyaan muter lagi, tapi jelaskan lemot
             ans = f"Baik Kak {nama}, wifi lemot itu biasanya karena jauh dari modem, banyak perangkat, atau ada gangguan sinyal Kak.\n\nCoba dulu cabut adaptor modem 10 detik, colok lagi tunggu 2 menit ya. Ada lampu merah LOS di modem tidak Kak?{DISCLAIMER}"
         if "wiku" in ans.lower() and not is_billing_question(pesan_customer): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
         if ("modem dan router" in ans.lower() and "pasang" in pc) or ("rp 50.000" in ans.lower() and "pasang" in pc):
@@ -385,7 +423,7 @@ Pesan terakhir user: "{pesan_customer}"
         return jawab(f"Baik Kak {nama}, wifi lemot bisa karena jauh dari modem atau ada gangguan Kak. Coba cabut adaptor 10 detik ya, ada lampu merah tidak? Kalau masih lemot kirim ID + foto modem ya{DISCLAIMER}")
 
 @app.route('/')
-def home(): return f"AraNet V28 Internet - Admin {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
+def home(): return f"AraNet V29 Vision+Internet - Admin {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 @app.route('/admin-mode')
@@ -396,16 +434,49 @@ def webhook():
     try:
         data=request.get_json(force=True)
         phone=text=None
+        image_url=None
+        caption=""
         if isinstance(data, dict) and 'data' in data:
             d=data['data']
             phone=d.get('customer_phone') or d.get('from')
+            # caption / teks
             txt_obj=d.get('text')
-            text=txt_obj.get('body') if isinstance(txt_obj, dict) else d.get('content') or txt_obj
-        if not phone or not text: return jsonify({"status":"ok"}),200
-        if "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
-        tc=str(text).strip()
+            if isinstance(txt_obj, dict):
+                text=txt_obj.get('body') or txt_obj.get('caption') or ""
+                # kadang link gambar ada di dalam text object
+                if not image_url:
+                    image_url = txt_obj.get('link') or txt_obj.get('url') or txt_obj.get('image_url') or txt_obj.get('media_url')
+            else:
+                text=d.get('content') or txt_obj
+            caption = d.get('caption') or (text if isinstance(text,str) else "") or ""
+            # cari link gambar di banyak tempat (format API.CO.ID beda-beda)
+            if not image_url:
+                image_url = d.get('image_url') or d.get('media_url') or d.get('image') or d.get('photo') or d.get('url') or d.get('link')
+            if not image_url and isinstance(d.get('media'), dict):
+                m=d['media']
+                image_url = m.get('url') or m.get('link') or m.get('image_url')
+            if not image_url and isinstance(d.get('document'), dict):
+                m=d['document']
+                image_url = m.get('url') or m.get('link')
+            # tipe pesan
+            msg_type = str(d.get('type') or d.get('message_type') or "").lower()
+            if msg_type in ["image","photo","picture"] and not image_url:
+                # tetap coba cari di seluruh payload string url
+                for v in d.values():
+                    if isinstance(v,str) and v.startswith("http") and ("jpg" in v or "png" in v or "jpeg" in v):
+                        image_url=v; break
+            # kalau text itu link gambar
+            if isinstance(text,str) and text.startswith("http") and ("jpg" in text or "png" in text):
+                image_url=text; text=""
+            print(f"IN: phone={phone} type={msg_type} text={text} image={image_url} caption={caption} raw={str(d)[:500]}")
+        if not phone: return jsonify({"status":"ok"}),200
+        if not text and not image_url: return jsonify({"status":"ok"}),200
+        if text and "wiku.app/member" in str(text) and "Halo Kak" in str(text): return jsonify({"status":"skip"}),200
+
+        tc=str(text).strip() if text else ""
         tc_low=tc.lower()
 
+        # --- MODE ADMIN ---
         if tc_low in ["lanjut ai","lanjut","ai lagi","balas ai"]:
             if phone in ADMIN_MODE: del ADMIN_MODE[phone]
             CHAT_STATE[phone] = ""
@@ -429,14 +500,16 @@ def webhook():
             return jsonify({"status":"ok"}),200
 
         if is_admin_mode(phone):
-            print(f"ADMIN MODE -> AI DIAM: {phone} | {tc}")
+            print(f"ADMIN MODE -> AI DIAM: {phone} | {tc} | {image_url}")
             return jsonify({"status":"admin_mode"}),200
 
-        if not is_wifi_related(tc, phone):
+        # --- V29: KALAU ADA GAMBAR, LANGSUNG KE VISION ---
+        if image_url:
+            reply=tanya_ai_gambar(phone, image_url, caption or tc)
+        elif not is_wifi_related(tc, phone):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
-
-        if tc_low in ["menu","start","ara","0","kembali"]:
+        elif tc_low in ["menu","start","ara","0","kembali"]:
             CHAT_STATE[phone] = ""
             reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket\n5️⃣ Bicara dengan Admin\n\nKetik angka / ketik *admin* kalau mau bicara langsung sama Admin ya{DISCLAIMER}"
             simpan_memory(phone, tc, reply)
