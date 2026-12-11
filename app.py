@@ -11,7 +11,7 @@ TAVILY_KEY=os.environ.get("TAVILY_API_KEY","").strip()
 VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-3.2-11b-vision-preview").strip()
 CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
-WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan"]
+WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan","bobol","dibobol","curi","dicuri","jebol","ikut","numapang","tetangga","cara","bagaimana","kenapa","mengapa","bantu","cari"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 def is_admin_mode(p):
@@ -28,21 +28,30 @@ def simpan(p,u,a):
         r=CHAT_MEMORY.get(p,[]);r.append({"role":"user","content":u});r.append({"role":"assistant","content":a});CHAT_MEMORY[p]=r[-20:]
     except:pass
 def cari_internet(q):
+    print(f"GOOGLE CARI: {q} TAVILY={'ADA' if TAVILY_KEY else 'KOSONG'}")
     if TAVILY_KEY:
         try:
-            r=requests.post("https://api.tavily.com/search",json={"api_key":TAVILY_KEY,"query":q,"max_results":3,"include_answer":True},timeout=15)
+            r=requests.post("https://api.tavily.com/search",json={"api_key":TAVILY_KEY,"query":q,"max_results":5,"include_answer":True,"search_depth":"basic"},timeout=20)
+            print(f"TAVILY STATUS {r.status_code}")
             if r.status_code==200:
                 d=r.json();h=[]
                 if d.get("answer"):h.append(d["answer"])
-                for x in d.get("results",[])[:3]:
-                    if x.get("content"):h.append(x["content"][:600])
-                if h:return "\n".join(h)[:2000]
-        except Exception as e:print(e)
-    try:
-        r=requests.get("https://lite.duckduckgo.com/lite/",params={"q":q},headers={"User-Agent":"Mozilla/5.0"},timeout=15)
-        if r.status_code==200:return re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",r.text))[:2000]
-    except Exception as e:print(e)
-    return ""
+                for x in d.get("results",[])[:5]:
+                    if x.get("content"):h.append(x["content"][:800])
+                if h:
+                    hasil="\n".join(h)[:3000];print(f"GOOGLE OK TAVILY {len(hasil)} {hasil[:200]}");return hasil
+        except Exception as e:print(f"TAVILY ERROR {e}")
+    for url in ["https://html.duckduckgo.com/html/","https://lite.duckduckgo.com/lite/"]:
+        try:
+            r=requests.get(url,params={"q":q},headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},timeout=20)
+            print(f"DDG {url} STATUS {r.status_code} LEN {len(r.text)}")
+            if r.status_code==200 and len(r.text)>1000:
+                t=re.sub(r"<script.*?</script>"," ",r.text,flags=re.S);t=re.sub(r"<style.*?</style>"," ",t,flags=re.S);t=re.sub(r"<[^>]+>"," ",t);t=re.sub(r"\s+"," ",t)
+                t=t.replace("DuckDuckGo","").replace("If this persists","")
+                if len(t)>300:
+                    hasil=t[:3000];print(f"GOOGLE OK DDG {hasil[:200]}");return hasil
+        except Exception as e:print(f"DDG ERROR {e}")
+    print("GOOGLE KOSONG SEMUA");return ""
 def is_huawei(pesan):
     p=pesan.lower()
     if re.search(r"(bukan|buka)\s+hu?a?wa?i?",p):return False
@@ -77,6 +86,7 @@ def save_learning(pesan,kat):
     except:pass
 def get_kat(pesan):
     p=pesan.lower()
+    if "bobol" in p or "dicuri" in p or "jebol" in p:return "DIBOBOL"
     if "pindah" in p:return "PINDAH_ALAMAT"
     if is_pasang(p):return "PASANG_BARU"
     if any(k in p for k in BILL):return "TAGIHAN"
@@ -91,6 +101,7 @@ def is_wifi(pesan,phone=None):
     if "samping" in p or "antena" in p or is_tdk_tau(p):return True
     if "parekaju" in p or "tampa" in p or "tercover" in p:return True
     if "pindah" in p or "pemindahan" in p:return True
+    if "bobol" in p or "dicuri" in p or "jebol" in p:return True
     if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","tdk tau","tidak tau"]:return True
     if any(k in p for k in WIFI+BILL):return True
     if CHAT_STATE.get(phone):return True
@@ -120,7 +131,7 @@ def tanya_gambar(phone,img,cap=""):
     prompt=f"""Kamu ARA AraNet. Lihat gambar modem ini. Antena di SAMPING = HUAWEI 5V5. Antena di ATAS/BAWAH = MEREK LAIN. Sebut LOS merah/hijau. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
     for model in [VISION_MODEL,"meta-llama/llama-3.2-11b-vision-preview","meta-llama/llama-3.2-90b-vision-preview","meta-llama/llama-4-scout-17b-16e-instruct"]:
         try:
-            c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img_data}}]}],temperature=0.3,max_tokens=250)
+            c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img_data}}]}],temperature=0.3,max_tokens=300)
             ans=c.choices[0].message.content.strip();print(f"VISION OK {model} {ans[:200]}")
             if ans and len(ans)>20:
                 if state=="awaiting_modem_type":
@@ -172,18 +183,27 @@ def tanya_ai(phone,pesan):
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if not is_wifi(pesan,phone):
         print(f"BUKAN WIFI DI AI {pesan}");return None
-    q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
-    web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
-    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter. JANGAN jawab lemot kalau user tidak tanya lemot.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
+    q=f"{pesan} wifi modem router Indonesia cara mengatasi"
+    if "lemot" in pc:q="wifi lemot penyebab cara mengatasi"
+    if "bobol" in pc:q="cara mencegah wifi dibobol orang lain ganti password WPA"
+    web=cari_internet(q);print(f"WEB FINAL {q} -> {'ADA '+str(len(web)) if web else 'KOSONG'}")
+    sysp=f"Kamu ARA AraNet Kak {nama} santai. Tugasmu: jawab pakai HASIL GOOGLE di bawah, ringkas jadi jawaban yang relevan, jangan ngarang di luar google kalau google ada. Kalau google kosong, jawab pakai pengetahuanmu yang benar, jelaskan lengkap.\n\nATURAN KERAS:\n- JANGAN berhenti di tengah, JANGAN tulis cuma '1.' lalu berhenti, selesaikan sampai habis\n- Baca riwayat JANGAN tanya ulang. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit\n- Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc\n- HARAM sebut wiku jika bukan tagihan\n- Jawab 5-8 baris, per langkah per baris, rapi\n- JANGAN jawab lemot kalau user tidak tanya lemot\n\nHasil google:\n{web if web else 'KOSONG - jawab pakai pengetahuanmu, lengkap, per baris, jangan kepotong'}\n\nRiwayat:{riw[-10:]}\nUser:{pesan}"
     msgs=[{"role":"system","content":sysp}]+riw[-10:]+[{"role":"user","content":pesan}]
     try:
-        c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=250)
+        c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=500)
         ans=c.choices[0].message.content.strip()
-        if len(ans)<30:
-            if "lemot" in pc:
-                ans=f"Baik Kak {nama}, lemot biasanya jauh dari modem/banyak perangkat/gangguan Kak.\nCoba cabut adaptor 10dtk colok lagi tunggu 2menit ya. Ada lampu merah LOS tidak Kak?{DISCLAIMER}"
+        print(f"AI JAWAB: {ans[:400]}")
+        if len(ans)<50 or ans.rstrip().endswith("1.") or ans.rstrip().endswith(":") or ans.rstrip().endswith("berikut:"):
+            print("AI KEPOTONG, PAKAI FALLBACK GOOGLE")
+            if web and len(web)>200:
+                pot=re.sub(r"\s+"," ",web)[:900]
+                ans=f"Baik Kak {nama}, ARA cari di Google ya 🙏\n\nDari hasil cari:\n{pot}\n\nIntinya gini Kak, coba ikuti itu ya. Masih bingung? Ketik *menu* / *admin* ya Kak"
+            elif "lemot" in pc:
+                ans=f"Baik Kak {nama}, lemot biasanya jauh dari modem/banyak perangkat/gangguan Kak.\nCoba cabut adaptor 10dtk colok lagi tunggu 2menit ya. Ada lampu merah LOS tidak Kak?"
+            elif "bobol" in pc:
+                ans=f"Baik Kak {nama}, biar wifi tidak dibobol:\n1. Ganti password baru minimal 12 huruf campur angka\n2. Jangan share password ke orang yang tidak perlu\n3. Pakai WPA2/WPA3, jangan open\n4. Kalau ada yang ikut, ganti lagi passwordnya, yang lama keluar semua\nMau ARA pandu ganti passwordnya? Modemnya *Huawei* atau *merek lain* Kak?"
             else:
-                ans=f"Baik Kak {nama}, soal wifi Kak ya? Ada yang bisa ARA bantu Kak? Ketik *menu* kalau mau lihat pilihan ya 🙏{DISCLAIMER}"
+                ans=f"Baik Kak {nama}, soal wifi Kak ya? Coba ganti password wifi yang baru minimal 12 huruf, jangan share ke orang, pakai WPA2 ya Kak.\nMau ARA pandu ganti passwordnya? Modemnya *Huawei* atau *merek lain* Kak?"
         if "wiku" in ans.lower() and not is_bill(pesan):ans=f"Baik Kak {nama}, gangguan ya? Ada LOS merah? Coba cabut adaptor 10dtk dulu ya 🙏"
         if DISCLAIMER.strip() not in ans:ans+=DISCLAIMER
         simpan(phone,pesan,ans);return ans
@@ -192,7 +212,7 @@ def tanya_ai(phone,pesan):
         if "lemot" in pc:return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
         return jawab(f"Baik Kak {nama}, ada yang bisa ARA bantu soal wifi Kak? Ketik *menu* ya 🙏{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V41 Menu4 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V43 Google - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
