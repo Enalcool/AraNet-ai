@@ -11,7 +11,7 @@ TAVILY_KEY=os.environ.get("TAVILY_API_KEY","").strip()
 VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-3.2-11b-vision-preview").strip()
 CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
-WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","alamat","shareloc","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover"]
+WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 def is_admin_mode(p):
@@ -77,6 +77,7 @@ def save_learning(pesan,kat):
     except:pass
 def get_kat(pesan):
     p=pesan.lower()
+    if "pindah" in p:return "PINDAH_ALAMAT"
     if is_pasang(p):return "PASANG_BARU"
     if any(k in p for k in BILL):return "TAGIHAN"
     if "paswot" in p or "password" in p or "paswor" in p:return "GANTI_PASSWORD"
@@ -89,9 +90,9 @@ def is_wifi(pesan,phone=None):
     if is_huawei(p) or is_non_huawei(p):return True
     if "samping" in p or "antena" in p or is_tdk_tau(p):return True
     if "parekaju" in p or "tampa" in p or "tercover" in p:return True
+    if "pindah" in p or "pemindahan" in p:return True
     if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","tdk tau","tidak tau"]:return True
     if any(k in p for k in WIFI+BILL):return True
-    if phone and CHAT_MEMORY.get(phone):return True
     if CHAT_STATE.get(phone):return True
     return False
 def is_bill(pesan):return any(k in pesan.lower() for k in BILL)
@@ -103,6 +104,8 @@ def guide_non(n,t=""):
     return f"""{t}Oke siap Kak {n} , modemnya *Merek lain* ya 📶\n\nNih caranya:\n\n1. Buka browser ketik *192.168.1.1*\n2. Login:\n   Username: *user*\n   Password: *user*\n   (huruf kecil semua ya, kalo tidak bisa coba *admin / admin*)\n3. Abis masuk, pilih menu *Network* di atas -> *WLAN* -> *SSID Settings*\n   -> Pilih *SSID1* (wifi rumah Kak)\n   -> ⚠️ *JANGAN pilih SSID2 yang ada tulisan ARA.NET, itu buat voucheran ya*\n   -> Ganti *SSID Name* kalo mau ganti nama wifi\n4. Masih di *Network -> WLAN* -> *Security* -> Pilih *SSID1* yang sama -> *WPA Passphrase* -> Ganti password baru minimal 8 huruf\n5. Kalo ada 5G, ulangi langkah yang sama di *Network -> WLAN -> SSID Settings 5G & Security 5G* -> Pilih *SSID1* (wifi rumah 5G) -> Ganti juga biar sama\n6. Klik *Save / Apply*, modem bakal restart sendiri\n\n⚠️ *Ingat ya Kak, jangan ubah yang ada tulisan ARA.NET / SSID2*\n\nGimana Kak, berhasil?{DISCLAIMER}"""
 def guide_pasang(n):
     return f"Siap Kak {n}, mau pasang AraNet ya? 📶\n\nUntuk wilayah yang telah tercover saat ini ada *Desa Parekaju dan Desa Tampa* ya Kak 🙏\nKalau Kakak di luar 2 desa itu, maaf belum bisa dulu ya Kak.\n\nKalau Kakak di Parekaju / Tampa, ini paketnya Kak:\n\n*Pasang baru Rp500.000* sudah termasuk 1 bulan!\n\nPilih paketnya Kak:\n1️⃣ *Rp170rb/bln*\n   max 3 HP, cocok buat rumahan kecil\n\n2️⃣ *Rp200rb/bln* ⭐ *Paling laris*\n   max 5 HP, cocok buat keluarga\n\n3️⃣ *Rp250rb/bln*\n   max 7 HP, cocok buat rame / kos / usaha\n\nMau paket mana Kak?\n\nKalau sudah pilih, kirim ya Kak:\n📍 Alamat lengkap rumah Kak\n📌 Shareloc Kak\n📸 Foto rumah Kak\n\nNanti Admin bantu cek lokasi dan jadwalkan pemasangannya ya Kak 🙏{DISCLAIMER}"
+def guide_pindah(n):
+    return f"Siap Kak {n}, mau pindah alamat pemasangan ya? 📶\n\nUntuk saat ini yang telah tercover ada *Desa Parekaju dan Desa Tampa* ya Kak 🙏\n\nCaranya gini Kak:\n1. Kirim *ID pelanggan* Kak\n2. Kirim *alamat baru* lengkap, masih di Parekaju / Tampa tidak Kak?\n3. Kirim *shareloc* alamat baru Kak\n4. Kirim *foto rumah baru* Kak\n\nNanti Admin cek dulu lokasinya tercover atau tidak, dan jadwalkan pindahnya ya Kak.\nKalau di luar Parekaju / Tampa, maaf belum bisa pindah dulu ya Kak 🙏\n\nKakak mau pindah ke mana Kak?{DISCLAIMER}"
 def guide_tagihan(n):
     return f"Siap Kak {n}, link tagihan 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
 def tanya_gambar(phone,img,cap=""):
@@ -138,6 +141,7 @@ def tanya_ai(phone,pesan):
     nama=NAMA_CUSTOMER.get(phone,"");riw=CHAT_MEMORY.get(phone,[]);state=CHAT_STATE.get(phone,"");pc=pesan.lower();orig=pesan.strip()
     def jawab(t):simpan(phone,pesan,t);return t
     if is_wifi(pesan,phone) and len(pesan)>5:save_learning(pesan,get_kat(pesan))
+    if "pindah" in pc or "pemindahan" in pc:CHAT_STATE[phone]="";return jawab(guide_pindah(nama))
     if is_pasang(pc):CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if is_bill(pesan):CHAT_STATE[phone]="";return jawab(guide_tagihan(nama))
     if state=="awaiting_modem_type":
@@ -166,21 +170,29 @@ def tanya_ai(phone,pesan):
     if is_non_huawei(pc) and len(pc)<25:
         CHAT_STATE[phone]="awaiting_modem_type";return jawab(f"Oke Kak {nama}, bukan Huawei ya? 😉 Mau ganti password? Ketik *Huawei/Merek lain* ya{DISCLAIMER}")
     if "pasang" in pc or "daftar" in pc:CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
+    if not is_wifi(pesan,phone):
+        print(f"BUKAN WIFI DI AI {pesan}");return None
     q="wifi lemot penyebab cara mengatasi" if "lemot" in pc else pesan
     web=cari_internet(q);print(f"WEB {q} -> {web[:150]}")
-    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
+    sysp=f"Kamu ARA AraNet Kak {nama} santai. Baca riwayat JANGAN tanya ulang. Lemot: jelaskan penyebab+tanya LOS. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit. Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc. Pendek ya/tidak: lihat riwayat. HARAM sebut wiku jika bukan tagihan. Jawab 4-6 baris JANGAN muter. JANGAN jawab lemot kalau user tidak tanya lemot.\nHasil web:{web if web else 'kosong jawab pakai pengetahuan'}\nRiwayat:{riw[-10:]}\nUser:{pesan}"
     msgs=[{"role":"system","content":sysp}]+riw[-10:]+[{"role":"user","content":pesan}]
     try:
         c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=250)
         ans=c.choices[0].message.content.strip()
-        if len(ans)<30:ans=f"Baik Kak {nama}, lemot biasanya jauh dari modem/banyak perangkat/gangguan Kak.\nCoba cabut adaptor 10dtk colok lagi tunggu 2menit ya. Ada lampu merah LOS tidak Kak?{DISCLAIMER}"
+        if len(ans)<30:
+            if "lemot" in pc:
+                ans=f"Baik Kak {nama}, lemot biasanya jauh dari modem/banyak perangkat/gangguan Kak.\nCoba cabut adaptor 10dtk colok lagi tunggu 2menit ya. Ada lampu merah LOS tidak Kak?{DISCLAIMER}"
+            else:
+                ans=f"Baik Kak {nama}, soal wifi Kak ya? Ada yang bisa ARA bantu Kak? Ketik *menu* kalau mau lihat pilihan ya 🙏{DISCLAIMER}"
         if "wiku" in ans.lower() and not is_bill(pesan):ans=f"Baik Kak {nama}, gangguan ya? Ada LOS merah? Coba cabut adaptor 10dtk dulu ya 🙏"
         if DISCLAIMER.strip() not in ans:ans+=DISCLAIMER
         simpan(phone,pesan,ans);return ans
     except Exception as e:
-        print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
+        print(e)
+        if "lemot" in pc:return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
+        return jawab(f"Baik Kak {nama}, ada yang bisa ARA bantu soal wifi Kak? Ketik *menu* ya 🙏{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V38 Tercover - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V39 FixNgawur - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
