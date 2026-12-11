@@ -257,7 +257,7 @@ Ketik salah satu saja Kak:
 Boleh tau modemnya apa Kak?
 
 Jawab aja santai:
-- *Huawei* -> Kalo modemnya Huawei (HG8145V5 / HG8245)
+- *Huawei* -> Kalo modemnya Huawei yg antena berada disamping modem (HG8145V5 / HG8245)
 - *Merek lain* -> Kalo modemnya ZTE / Fiberhome / merek lain
 
 Ketik *Huawei* atau *Merek lain* ya Kak, biar ARA jelasin sesuai modemnya 🙏{DISCLAIMER}"""
