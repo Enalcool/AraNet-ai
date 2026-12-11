@@ -46,6 +46,15 @@ def is_admin_command(pesan):
     p = pesan.lower().strip()
     return p in ["admin","bicara admin","mau admin","ketik admin","panggil admin","admin kak","min admin"] or p.startswith("admin ")
 
+def simpan_memory(phone, user_text, ai_text):
+    # V27: SEMUA chat dicatat, biar AI ingat konteksnya
+    try:
+        riwayat = CHAT_MEMORY.get(phone, [])
+        riwayat.append({"role":"user","content":user_text})
+        riwayat.append({"role":"assistant","content":ai_text})
+        CHAT_MEMORY[phone] = riwayat[-20:]
+    except: pass
+
 def is_huawei_fuzzy(pesan):
     p = pesan.lower()
     if re.search(r"(bukan|buka)\s+hu?a?wa?i?", p): return False
@@ -98,12 +107,16 @@ def get_kategori(pesan):
     if "lemot" in p or "gangguan" in p or "koneksi" in p: return "GANGGUAN_LEMOT"
     return "WIFI_UMUM"
 
-def is_wifi_related(pesan):
+def is_wifi_related(pesan, phone=None):
     p=pesan.lower()
     if is_pasang_baru(p): return True
     if is_huawei_fuzzy(p) or is_non_huawei_fuzzy(p): return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","pagi","siang","huawei","bukan huawei","huawai","huwai","bukan","merek lain","pasang wifi","mau pasang"]: return True
-    return any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS)
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","pagi","siang","huawei","bukan huawei","huawai","huwai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","nggak ada","ada merah","ada kak"]: return True
+    if any(kw in p for kw in WIFI_KEYWORDS + BILLING_KEYWORDS): return True
+    # V27: Kalau sudah ada riwayat ngobrol, chat pendek tetap diloloskan biar AI bisa mikir dari konteks
+    if phone and CHAT_MEMORY.get(phone): return True
+    if CHAT_STATE.get(phone): return True
+    return False
 
 def is_billing_question(pesan): return any(k in pesan.lower() for k in BILLING_KEYWORDS)
 def cari_nama(pesan):
@@ -192,16 +205,21 @@ def tanya_ai(phone, pesan_customer):
     pc=pesan_customer.lower()
     original_text = pesan_customer.strip()
 
-    if is_wifi_related(pesan_customer) and len(pesan_customer) > 5:
+    # helper biar semua jawaban manual juga dicatat ke ingatan AI
+    def jawab(teks):
+        simpan_memory(phone, pesan_customer, teks)
+        return teks
+
+    if is_wifi_related(pesan_customer, phone) and len(pesan_customer) > 5:
         save_learning(pesan_customer, get_kategori(pesan_customer))
 
     if is_pasang_baru(pc):
         CHAT_STATE[phone] = ""
-        return get_pasang_baru_guide(nama)
+        return jawab(get_pasang_baru_guide(nama))
 
     if is_billing_question(pesan_customer):
         CHAT_STATE[phone] = ""
-        return get_tagihan_guide(nama)
+        return jawab(get_tagihan_guide(nama))
 
     if state == "awaiting_modem_type":
         p_clean = pc.strip()
@@ -210,18 +228,18 @@ def tanya_ai(phone, pesan_customer):
             typo_note = ""
             if "huawai" in pc or "huwawai" in pc or "huwai" in pc:
                 typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya 😉)\n\n'
-            return get_huawei_guide(nama, typo_note)
+            return jawab(get_huawei_guide(nama, typo_note))
         if "merek lain" in pc or "merk lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc or p_clean in ["merek lain","merk lain","lain","lainnya","zte","fiberhome"]:
             CHAT_STATE[phone] = ""
             typo_note = ""
             if "merek lain" in pc or "merk lain" in pc:
                 typo_note = f'(Oke Kak, "{original_text}" berarti *selain Huawei* ya 😉)\n\n'
-            return get_non_huawei_guide(nama, typo_note)
-        return f"""Siap Kak {nama}, biar tidak keliru jawabnya *Huawei* atau *Merek lain* ya 🙏
+            return jawab(get_non_huawei_guide(nama, typo_note))
+        return jawab(f"""Siap Kak {nama}, biar tidak keliru jawabnya *Huawei* atau *Merek lain* ya 🙏
 
 Ketik salah satu saja Kak:
 - *Huawei*
-- *Merek lain*{DISCLAIMER}"""
+- *Merek lain*{DISCLAIMER}""")
 
     if is_non_huawei_fuzzy(pc):
         if any(k in pc for k in ["paswot","password","paswor","pasword","caranya","cara","gimana","bagaimana","ganti"]):
@@ -229,93 +247,93 @@ Ketik salah satu saja Kak:
             if re.search(r"buka\s+hu?a?w?a?i?", pc):
                 typo_note = f'(Oke Kak, "{original_text}" maksudnya *bukan Huawei* ya Kak? 😉)\n\n'
             CHAT_STATE[phone] = ""
-            return get_non_huawei_guide(nama, typo_note)
+            return jawab(get_non_huawei_guide(nama, typo_note))
 
     if "lampu merah" in pc or "los merah" in pc or "pon merah" in pc or ("merah" in pc and ("menyala" in pc or "lampu" in pc or "modem" in pc or "koneksi" in pc)):
         CHAT_STATE[phone] = ""
-        return f"Baik Kak {nama}, kalau Wifi tidak ada koneksi & ada lampu merah LOS menyala itu berarti kabel fiber putus / sinyal hilang Kak 🙏\n\n1. Jangan tekuk kabel kuning kecil\n2. Cabut adaptor modem 10 detik, colok lagi, tunggu 2 menit\n3. Kalau masih merah, kirim ID Pelanggan + Foto modem + Shareloc ya, teknisi cek segera.{DISCLAIMER}"
+        return jawab(f"Baik Kak {nama}, kalau Wifi tidak ada koneksi & ada lampu merah LOS menyala itu berarti kabel fiber putus / sinyal hilang Kak 🙏\n\n1. Jangan tekuk kabel kuning kecil\n2. Cabut adaptor modem 10 detik, colok lagi, tunggu 2 menit\n3. Kalau masih merah, kirim ID Pelanggan + Foto modem + Shareloc ya, teknisi cek segera.{DISCLAIMER}")
 
-    if "tdk ada" in pc or "tidak ada" in pc or pc.strip() in ["tidak","tdk","ga ada","gak ada"]:
-        if len(pc) < 25:
-            return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?{DISCLAIMER}"
-
-    # V26: tambah paswor, passwor, ganti pas, cara ganti
     if "paswot" in pc or "password" in pc or "pasword" in pc or "paswor" in pc or "passwor" in pc or "ganti sandi" in pc or "ganti nama wifi" in pc or "ganti pw" in pc or "ganti pas" in pc or ("ganti" in pc and ("wifi" in pc or "pas" in pc or "sandi" in pc or "password" in pc or "paswor" in pc)) or ("cara" in pc and "ganti" in pc):
         if is_huawei_fuzzy(pc):
             typo_note = ""
             if "huawai" in pc or "huwawai" in pc: typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
             CHAT_STATE[phone] = ""
-            return get_huawei_guide(nama, typo_note)
+            return jawab(get_huawei_guide(nama, typo_note))
         if is_non_huawei_fuzzy(pc) and ("merek lain" in pc or "zte" in pc or "fiberhome" in pc or "selain" in pc):
             typo_note = ""
             if "buka" in pc: typo_note = f'(Oke Kak, "{original_text}" maksudnya *bukan Huawei* ya 😉)\n\n'
             CHAT_STATE[phone] = ""
-            return get_non_huawei_guide(nama, typo_note)
+            return jawab(get_non_huawei_guide(nama, typo_note))
         CHAT_STATE[phone] = "awaiting_modem_type"
-        return f"""Siap Kak {nama}, mau ganti password wifi ya 📶
+        return jawab(f"""Siap Kak {nama}, mau ganti password wifi ya 📶
 
 Boleh tau modemnya apa Kak?
 
 Jawab aja santai:
-- *Huawei* -> Kalo modemnya Huawei yg antena berada disamping modem (HG8145V5 / HG8245)
+- *Huawei* -> Kalo modemnya Huawei (HG8145V5 / HG8245)
 - *Merek lain* -> Kalo modemnya ZTE / Fiberhome / merek lain
 
-Ketik *Huawei* atau *Merek lain* ya Kak, biar ARA jelasin sesuai modemnya 🙏{DISCLAIMER}"""
+Ketik *Huawei* atau *Merek lain* ya Kak, biar ARA jelasin sesuai modemnya 🙏{DISCLAIMER}""")
 
     if is_huawei_fuzzy(pc) and len(pc) < 20:
         typo_note = ""
         if pc.strip() != "huawei": typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
         CHAT_STATE[phone] = ""
-        return get_huawei_guide(nama, typo_note)
+        return jawab(get_huawei_guide(nama, typo_note))
 
     if is_non_huawei_fuzzy(pc) and len(pc) < 25:
         typo_note = ""
         if "buka" in pc or "merek lain" in pc: typo_note = f'(Oke Kak, "{original_text}" itu *selain Huawei* ya 😉)\n\n'
         CHAT_STATE[phone] = ""
-        last_msgs = " ".join([m.get("content","").lower() for m in riwayat[-4:]])
+        last_msgs = " ".join([m.get("content","").lower() for m in riwayat[-6:]])
         if "password" in last_msgs or "paswot" in last_msgs or "paswor" in last_msgs or "modem" in last_msgs:
-            return get_non_huawei_guide(nama, typo_note)
+            return jawab(get_non_huawei_guide(nama, typo_note))
         else:
             CHAT_STATE[phone] = "awaiting_modem_type"
-            return f"""Oke Kak {nama}, modemnya *bukan Huawei / merek lain* ya? 😉
+            return jawab(f"""Oke Kak {nama}, modemnya *bukan Huawei / merek lain* ya? 😉
 
-Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain* kalau ZTE / Fiberhome ya Kak 🙏{DISCLAIMER}"""
+Mau ganti password wifi kah Kak? Ketik *Huawei* kalau Huawei, ketik *Merek lain* kalau ZTE / Fiberhome ya Kak 🙏{DISCLAIMER}""")
 
     if "pasang" in pc or "daftar" in pc or "pendaftaran" in pc:
         CHAT_STATE[phone] = ""
-        return get_pasang_baru_guide(nama)
+        return jawab(get_pasang_baru_guide(nama))
 
+    # === V27 INTERAKTIF: AI mikir dari riwayat ===
     system_prompt=f"""
-Kamu ARA AraNet. User Kak {nama}. Bahasa santai, tidak kaku.
-HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
-HARAM SEBUT modem router umum jika soal pasang baru, harus pakai data resmi AraNet.
-Jawab singkat 3-4 baris saja, maks 50 kata.
-Pesan: "{pesan_customer}"
-Riwayat: {riwayat[-2:]}
+Kamu ARA AI dari AraNet. User Kak {nama}. Bahasa santai, tidak kaku, seperti admin WA beneran.
+Kamu HARUS baca riwayat chat di bawah dan JANGAN tanya ulang yang sudah ditanya.
+Aturan penting:
+- Kalau user bilang lemot/lambat/gangguan: tanya dulu ada lampu merah LOS/PON tidak. JANGAN langsung suruh cabut colok sebelum tanya itu.
+- Kalau di riwayat kamu sudah tanya lampu merah dan user jawab "tdk ada / tidak ada / ga ada": LANGSUNG lanjut suruh cabut adaptor modem 10 detik, colok lagi, tunggu 2 menit sampai lampu hijau. Jangan tanya lampu merah lagi.
+- Kalau user jawab "ada merah": langsung suruh jangan tekuk kabel kuning, cabut colok 10 detik, kalau masih merah kirim ID + foto modem + shareloc.
+- Kalau user jawab pendek "ya / tidak / oke / tdk ada": lihat riwayat terakhir kamu tanya apa, jawab sesuai itu. Jangan nebak topik baru.
+- HARAM SEBUT tagihan/wiku/link/bayar jika bukan soal tagihan.
+- HARAM SEBUT modem router umum jika soal pasang baru.
+- Jawab singkat 3-5 baris, maks 70 kata, nyambung dengan chat sebelumnya.
+Riwayat terakhir: {riwayat[-10:]}
+Pesan terakhir user: "{pesan_customer}"
 """
     messages=[{"role":"system","content":system_prompt}]
-    messages.extend(riwayat[-8:])
+    messages.extend(riwayat[-10:])
     messages.append({"role":"user","content":pesan_customer})
     try:
-        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.3, max_tokens=150)
+        comp=client.chat.completions.create(model="openai/gpt-oss-20b", messages=messages, temperature=0.4, max_tokens=200)
         ans=comp.choices[0].message.content.strip()
         if len(ans) < 15: ans = f"Baik Kak {nama}, bisa dijelaskan kendala jaringannya Kak? Ada lampu merah di modem? 🙏"
-        if "wiku" in ans.lower(): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
+        if "wiku" in ans.lower() and not is_billing_question(pesan_customer): ans=f"Baik Kak {nama}, untuk jaringan gangguan, bisa infokan alamatnya Kak? Ada LOS merah di modem? Coba cabut adaptor 10 detik dulu ya 🙏"
         if ("modem dan router" in ans.lower() and "pasang" in pc) or ("rp 50.000" in ans.lower() and "pasang" in pc):
-            return get_pasang_baru_guide(nama)
+            return jawab(get_pasang_baru_guide(nama))
         if DISCLAIMER.strip() not in ans: ans = ans + DISCLAIMER
-        riwayat.append({"role":"user","content":pesan_customer})
-        riwayat.append({"role":"assistant","content":ans})
-        CHAT_MEMORY[phone]=riwayat[-12:]
+        simpan_memory(phone, pesan_customer, ans)
         return ans
     except Exception as e:
         print(f"AI ERROR {e}")
         if is_pasang_baru(pc):
-            return get_pasang_baru_guide(nama)
-        return f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}"
+            return jawab(get_pasang_baru_guide(nama))
+        return jawab(f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}")
 
 @app.route('/')
-def home(): return f"AraNet V26 - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
+def home(): return f"AraNet V27 Interaktif - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 @app.route('/admin-mode')
@@ -340,6 +358,7 @@ def webhook():
             if phone in ADMIN_MODE: del ADMIN_MODE[phone]
             CHAT_STATE[phone] = ""
             reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')}, ARA lanjut balas lagi ya 🙏 Ada yang bisa ARA bantu?{DISCLAIMER}"
+            simpan_memory(phone, tc, reply)
             url="https://chat.api.co.id/api/v1/public/messages/send"
             headers={"Authorization": f"Bearer {API_CO_KEY}", "Content-Type": "application/json"}
             payload={"phone_number": phone, "channel": "whatsapp", "message_type": "text", "content": reply}
@@ -361,20 +380,21 @@ def webhook():
             print(f"ADMIN MODE -> AI DIAM: {phone} | {tc}")
             return jsonify({"status":"admin_mode"}),200
 
-        if not is_wifi_related(tc):
+        if not is_wifi_related(tc, phone):
             print(f"BUKAN WIFI -> DIAM: {tc}")
             return jsonify({"status":"ignored"}),200
 
         if tc_low in ["menu","start","ara","0","kembali"]:
             CHAT_STATE[phone] = ""
             reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏\n\n1️⃣ Tagihan\n2️⃣ Gangguan/Lemot\n3️⃣ Pasang Baru\n4️⃣ Harga Paket\n5️⃣ Bicara dengan Admin\n\nKetik angka / ketik *admin* kalau mau bicara langsung sama Admin ya{DISCLAIMER}"
+            simpan_memory(phone, tc, reply)
         elif tc_low in ["1","2","3","4","5"]:
             if tc_low=="1": 
                 CHAT_STATE[phone] = ""
                 reply=get_tagihan_guide(NAMA_CUSTOMER.get(phone,""))
             elif tc_low=="2": 
-                CHAT_STATE[phone] = ""
-                reply=f"Siap Kak, apakah ada lampu merah LOS/PON di modem Kak? 🔴{DISCLAIMER}"
+                CHAT_STATE[phone] = "awaiting_los_answer"
+                reply=f"Siap Kak, apakah ada lampu merah LOS/PON di modem Kak? 🔴\nKetik *tdk ada* kalau tidak ada, *ada merah* kalau ada ya{DISCLAIMER}"
             elif tc_low=="3": 
                 reply=get_pasang_baru_guide(NAMA_CUSTOMER.get(phone,""))
             elif tc_low=="4":
@@ -383,9 +403,12 @@ def webhook():
                 sampai=set_admin_mode(phone)
                 reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍\n\nMulai sekarang Kakak bicara langsung dengan *Admin AraNet* ya.\nARA tidak akan balas lagi sampai jam *00.00* malam ini.\n\nSilakan lanjut chat sama Admin ya Kak 🙏"
                 print(f"ADMIN MODE ON via menu 5: {phone} sampai {sampai}")
+            if tc_low!="5":
+                simpan_memory(phone, tc, reply)
         else:
             if tc_low in ["halo","hai","hi","halo kak","halo min"]:
                 reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI dari AraNet 🙏 Ada yang bisa ARA bantu hari ini?\n\nKetik *menu* buat pilihan, atau ketik *admin* kalau mau bicara langsung sama Admin.{DISCLAIMER}"
+                simpan_memory(phone, tc, reply)
             else:
                 reply=tanya_ai(phone, tc)
         if reply:
