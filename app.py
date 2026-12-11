@@ -227,7 +227,7 @@ def webhook():
         if img:reply=tanya_gambar(phone,img,cap or tc)
         elif not is_wifi(tc,phone):print(f"BUKAN WIFI {tc}");return jsonify({"status":"ignored"}),200
         elif tcl in ["menu","start","ara","0","kembali"]:
-            CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Harga\n5️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
+            CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau Informasi apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Harga\n5️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
         elif tcl in ["1","2","3","4","5"]:
             if tcl=="1":CHAT_STATE[phone]="";reply=guide_tagihan(NAMA_CUSTOMER.get(phone,""))
             elif tcl=="2":CHAT_STATE[phone]="awaiting_los_answer";reply=f"Siap Kak, ada lampu merah LOS tidak? 🔴 Ketik *tdk ada* / *ada merah* ya{DISCLAIMER}"
