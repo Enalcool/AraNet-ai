@@ -11,7 +11,7 @@ TAVILY_KEY=os.environ.get("TAVILY_API_KEY","").strip()
 VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-3.2-11b-vision-preview").strip()
 CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
-WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan","bobol","dibobol","curi","dicuri","jebol","ikut","numapang","tetangga","cara","bagaimana","kenapa","mengapa","bantu","cari"]
+WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan","bobol","dibobol","curi","dicuri","jebol","scan","barcode","qr","numapang","tetangga"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 def is_admin_mode(p):
@@ -31,27 +31,24 @@ def cari_internet(q):
     print(f"GOOGLE CARI: {q} TAVILY={'ADA' if TAVILY_KEY else 'KOSONG'}")
     if TAVILY_KEY:
         try:
-            r=requests.post("https://api.tavily.com/search",json={"api_key":TAVILY_KEY,"query":q,"max_results":5,"include_answer":True,"search_depth":"basic"},timeout=20)
+            r=requests.post("https://api.tavily.com/search",json={"api_key":TAVILY_KEY,"query":q,"max_results":3,"include_answer":True},timeout=10)
             print(f"TAVILY STATUS {r.status_code}")
             if r.status_code==200:
                 d=r.json();h=[]
                 if d.get("answer"):h.append(d["answer"])
-                for x in d.get("results",[])[:5]:
-                    if x.get("content"):h.append(x["content"][:800])
+                for x in d.get("results",[])[:3]:
+                    if x.get("content"):h.append(x["content"][:600])
                 if h:
-                    hasil="\n".join(h)[:3000];print(f"GOOGLE OK TAVILY {len(hasil)} {hasil[:200]}");return hasil
+                    hasil="\n".join(h)[:2500];print(f"GOOGLE OK TAVILY {len(hasil)}");return hasil
         except Exception as e:print(f"TAVILY ERROR {e}")
-    for url in ["https://html.duckduckgo.com/html/","https://lite.duckduckgo.com/lite/"]:
-        try:
-            r=requests.get(url,params={"q":q},headers={"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},timeout=20)
-            print(f"DDG {url} STATUS {r.status_code} LEN {len(r.text)}")
-            if r.status_code==200 and len(r.text)>1000:
-                t=re.sub(r"<script.*?</script>"," ",r.text,flags=re.S);t=re.sub(r"<style.*?</style>"," ",t,flags=re.S);t=re.sub(r"<[^>]+>"," ",t);t=re.sub(r"\s+"," ",t)
-                t=t.replace("DuckDuckGo","").replace("If this persists","")
-                if len(t)>300:
-                    hasil=t[:3000];print(f"GOOGLE OK DDG {hasil[:200]}");return hasil
-        except Exception as e:print(f"DDG ERROR {e}")
-    print("GOOGLE KOSONG SEMUA");return ""
+    try:
+        r=requests.get("https://lite.duckduckgo.com/lite/",params={"q":q},headers={"User-Agent":"Mozilla/5.0"},timeout=10)
+        print(f"DDG STATUS {r.status_code} LEN {len(r.text)}")
+        if r.status_code==200 and len(r.text)>1000:
+            t=re.sub(r"\s+"," ",re.sub(r"<[^>]+>"," ",r.text))
+            if len(t)>300:print(f"GOOGLE OK DDG {t[:150]}");return t[:2500]
+    except Exception as e:print(f"DDG ERROR {e}")
+    print("GOOGLE KOSONG");return ""
 def is_huawei(pesan):
     p=pesan.lower()
     if re.search(r"(bukan|buka)\s+hu?a?wa?i?",p):return False
@@ -86,6 +83,7 @@ def save_learning(pesan,kat):
     except:pass
 def get_kat(pesan):
     p=pesan.lower()
+    if "scan" in p or "barcode" in p or "qr" in p:return "SCAN_BARCODE"
     if "bobol" in p or "dicuri" in p or "jebol" in p:return "DIBOBOL"
     if "pindah" in p:return "PINDAH_ALAMAT"
     if is_pasang(p):return "PASANG_BARU"
@@ -101,10 +99,11 @@ def is_wifi(pesan,phone=None):
     if "samping" in p or "antena" in p or is_tdk_tau(p):return True
     if "parekaju" in p or "tampa" in p or "tercover" in p:return True
     if "pindah" in p or "pemindahan" in p:return True
-    if "bobol" in p or "dicuri" in p or "jebol" in p:return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","tdk tau","tidak tau"]:return True
+    if "bobol" in p or "dicuri" in p or "jebol" in p or "scan" in p or "barcode" in p:return True
+    if p.strip() in ["halo","hai","hi","halo kak","menu","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5","tdk tau","tidak tau"]:return True
+    if CHAT_STATE.get(phone) in ["menu","awaiting_modem_type","awaiting_los_answer"]:return True
+    if p.strip() in ["1","2","3","4","5"] and CHAT_STATE.get(phone)=="menu":return True
     if any(k in p for k in WIFI+BILL):return True
-    if CHAT_STATE.get(phone):return True
     return False
 def is_bill(pesan):return any(k in pesan.lower() for k in BILL)
 def cari_nama(pesan):
@@ -117,6 +116,8 @@ def guide_pasang(n):
     return f"Siap Kak {n}, mau pasang AraNet ya? 📶\n\nUntuk wilayah yang telah tercover saat ini ada *Desa Parekaju dan Desa Tampa* ya Kak 🙏\nKalau Kakak di luar 2 desa itu, maaf belum bisa dulu ya Kak.\n\nKalau Kakak di Parekaju / Tampa, ini paketnya Kak:\n\n*Pasang baru Rp500.000* sudah termasuk 1 bulan!\n\nPilih paketnya Kak:\n1️⃣ *Rp170rb/bln*\n   max 3 HP, cocok buat rumahan kecil\n\n2️⃣ *Rp200rb/bln* ⭐ *Paling laris*\n   max 5 HP, cocok buat keluarga\n\n3️⃣ *Rp250rb/bln*\n   max 7 HP, cocok buat rame / kos / usaha\n\nMau paket mana Kak?\n\nKalau sudah pilih, kirim ya Kak:\n📍 Alamat lengkap rumah Kak\n📌 Shareloc Kak\n📸 Foto rumah Kak\n\nNanti Admin bantu cek lokasi dan jadwalkan pemasangannya ya Kak 🙏{DISCLAIMER}"
 def guide_pindah(n):
     return f"Siap Kak {n}, mau pindah alamat pemasangan ya? 📶\n\nUntuk saat ini yang telah tercover ada *Desa Parekaju dan Desa Tampa* ya Kak 🙏\n\nCaranya gini Kak:\n1. Kirim *ID pelanggan* Kak\n2. Kirim *alamat baru* lengkap, masih di Parekaju / Tampa tidak Kak?\n3. Kirim *shareloc* alamat baru Kak\n4. Kirim *foto rumah baru* Kak\n\nNanti Admin cek dulu lokasinya tercover atau tidak, dan jadwalkan pindahnya ya Kak.\nKalau di luar Parekaju / Tampa, maaf belum bisa pindah dulu ya Kak 🙏\n\nKakak mau pindah ke mana Kak?{DISCLAIMER}"
+def guide_bobol(n):
+    return f"Siap Kak {n}, takut wifi dibobol / di-scan orang lain ya? 😊\n\nGini caranya Kak biar aman:\n\n1. *Ganti password wifi* yang baru, minimal 12 huruf, campur angka, jangan pakai nama / tanggal lahir\n2. *Jangan kasih / foto barcode QR wifi* Kak ke orang, itu sama saja kasih passwordnya\n3. *Jangan share password* ke orang yang tidak perlu\n4. Kalau masih ada yang ikut / bisa scan, ganti lagi passwordnya, yang lama otomatis keluar semua, barcode QR yang lama juga tidak berlaku lagi\n5. Pakai *WPA2 / WPA3* saja, jangan yang open / tanpa password\n\nMau ARA pandu ganti passwordnya Kak?\nModemnya *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya, nanti ARA kasih caranya step by step{DISCLAIMER}"
 def guide_tagihan(n):
     return f"Siap Kak {n}, link tagihan 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
 def tanya_gambar(phone,img,cap=""):
@@ -152,6 +153,8 @@ def tanya_ai(phone,pesan):
     nama=NAMA_CUSTOMER.get(phone,"");riw=CHAT_MEMORY.get(phone,[]);state=CHAT_STATE.get(phone,"");pc=pesan.lower();orig=pesan.strip()
     def jawab(t):simpan(phone,pesan,t);return t
     if is_wifi(pesan,phone) and len(pesan)>5:save_learning(pesan,get_kat(pesan))
+    if "bobol" in pc or "dicuri" in pc or "jebol" in pc or "scan" in pc or "barcode" in pc or "qr" in pc:
+        CHAT_STATE[phone]="awaiting_modem_type";return jawab(guide_bobol(nama))
     if "pindah" in pc or "pemindahan" in pc:CHAT_STATE[phone]="";return jawab(guide_pindah(nama))
     if is_pasang(pc):CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if is_bill(pesan):CHAT_STATE[phone]="";return jawab(guide_tagihan(nama))
@@ -185,23 +188,20 @@ def tanya_ai(phone,pesan):
         print(f"BUKAN WIFI DI AI {pesan}");return None
     q=f"{pesan} wifi modem router Indonesia cara mengatasi"
     if "lemot" in pc:q="wifi lemot penyebab cara mengatasi"
-    if "bobol" in pc:q="cara mencegah wifi dibobol orang lain ganti password WPA"
     web=cari_internet(q);print(f"WEB FINAL {q} -> {'ADA '+str(len(web)) if web else 'KOSONG'}")
-    sysp=f"Kamu ARA AraNet Kak {nama} santai. Tugasmu: jawab pakai HASIL GOOGLE di bawah, ringkas jadi jawaban yang relevan, jangan ngarang di luar google kalau google ada. Kalau google kosong, jawab pakai pengetahuanmu yang benar, jelaskan lengkap.\n\nATURAN KERAS:\n- JANGAN berhenti di tengah, JANGAN tulis cuma '1.' lalu berhenti, selesaikan sampai habis\n- Baca riwayat JANGAN tanya ulang. Kalau riwayat sudah tanya LOS dan user jawab tdk ada: langsung suruh cabut adaptor 10dtk colok lagi tunggu 2menit\n- Kalau ada merah: jgn tekuk kabel kuning kirim ID+foto+shareloc\n- HARAM sebut wiku jika bukan tagihan\n- Jawab 5-8 baris, per langkah per baris, rapi\n- JANGAN jawab lemot kalau user tidak tanya lemot\n\nHasil google:\n{web if web else 'KOSONG - jawab pakai pengetahuanmu, lengkap, per baris, jangan kepotong'}\n\nRiwayat:{riw[-10:]}\nUser:{pesan}"
+    sysp=f"Kamu ARA AraNet Kak {nama} santai. Tugasmu: jawab pakai HASIL GOOGLE di bawah, ringkas relevan, jangan ngarang kalau google ada. Kalau google kosong, jawab pakai pengetahuan benar, lengkap.\n\nATURAN KERAS:\n- JANGAN berhenti di tengah, JANGAN tulis cuma '1.' lalu berhenti, selesaikan sampai habis\n- Baca riwayat JANGAN tanya ulang\n- HARAM sebut wiku jika bukan tagihan\n- Jawab 5-8 baris, per langkah per baris, rapi\n- JANGAN jawab lemot kalau user tidak tanya lemot\n\nHasil google:\n{web if web else 'KOSONG - jawab pakai pengetahuanmu, lengkap, per baris, jangan kepotong'}\n\nRiwayat:{riw[-10:]}\nUser:{pesan}"
     msgs=[{"role":"system","content":sysp}]+riw[-10:]+[{"role":"user","content":pesan}]
     try:
         c=client.chat.completions.create(model="openai/gpt-oss-20b",messages=msgs,temperature=0.4,max_tokens=500)
         ans=c.choices[0].message.content.strip()
         print(f"AI JAWAB: {ans[:400]}")
         if len(ans)<50 or ans.rstrip().endswith("1.") or ans.rstrip().endswith(":") or ans.rstrip().endswith("berikut:"):
-            print("AI KEPOTONG, PAKAI FALLBACK GOOGLE")
+            print("AI KEPOTONG, PAKAI FALLBACK")
             if web and len(web)>200:
                 pot=re.sub(r"\s+"," ",web)[:900]
                 ans=f"Baik Kak {nama}, ARA cari di Google ya 🙏\n\nDari hasil cari:\n{pot}\n\nIntinya gini Kak, coba ikuti itu ya. Masih bingung? Ketik *menu* / *admin* ya Kak"
             elif "lemot" in pc:
                 ans=f"Baik Kak {nama}, lemot biasanya jauh dari modem/banyak perangkat/gangguan Kak.\nCoba cabut adaptor 10dtk colok lagi tunggu 2menit ya. Ada lampu merah LOS tidak Kak?"
-            elif "bobol" in pc:
-                ans=f"Baik Kak {nama}, biar wifi tidak dibobol:\n1. Ganti password baru minimal 12 huruf campur angka\n2. Jangan share password ke orang yang tidak perlu\n3. Pakai WPA2/WPA3, jangan open\n4. Kalau ada yang ikut, ganti lagi passwordnya, yang lama keluar semua\nMau ARA pandu ganti passwordnya? Modemnya *Huawei* atau *merek lain* Kak?"
             else:
                 ans=f"Baik Kak {nama}, soal wifi Kak ya? Coba ganti password wifi yang baru minimal 12 huruf, jangan share ke orang, pakai WPA2 ya Kak.\nMau ARA pandu ganti passwordnya? Modemnya *Huawei* atau *merek lain* Kak?"
         if "wiku" in ans.lower() and not is_bill(pesan):ans=f"Baik Kak {nama}, gangguan ya? Ada LOS merah? Coba cabut adaptor 10dtk dulu ya 🙏"
@@ -212,7 +212,7 @@ def tanya_ai(phone,pesan):
         if "lemot" in pc:return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
         return jawab(f"Baik Kak {nama}, ada yang bisa ARA bantu soal wifi Kak? Ketik *menu* ya 🙏{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V43 Google - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V44 FixMenu1 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
@@ -245,18 +245,20 @@ def webhook():
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
         if is_admin_mode(phone):print(f"ADMIN DIAM {phone} {tc}");return jsonify({"status":"admin_mode"}),200
         if img:reply=tanya_gambar(phone,img,cap or tc)
-        elif not is_wifi(tc,phone):print(f"BUKAN WIFI {tc}");return jsonify({"status":"ignored"}),200
         elif tcl in ["menu","start","ara","0","kembali"]:
-            CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
-        elif tcl in ["1","2","3","4","5"]:
-            if tcl=="1":CHAT_STATE[phone]="";reply=guide_tagihan(NAMA_CUSTOMER.get(phone,""))
+            CHAT_STATE[phone]="menu";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
+            requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
+        elif tcl in ["1","2","3","4","5"] and CHAT_STATE.get(phone)=="menu":
+            CHAT_STATE[phone]=""
+            if tcl=="1":reply=guide_tagihan(NAMA_CUSTOMER.get(phone,""))
             elif tcl=="2":CHAT_STATE[phone]="awaiting_los_answer";reply=f"Siap Kak, ada lampu merah LOS tidak? 🔴 Ketik *tdk ada* / *ada merah* ya{DISCLAIMER}"
             elif tcl=="3":reply=guide_pasang(NAMA_CUSTOMER.get(phone,""))
             else:set_admin_mode(phone);reply=f"Oke Kak, bicara Admin langsung ya. ARA diam sampai 00.00 🙏"
             if tcl not in ["4","5"]:simpan(phone,tc,reply)
+        elif not is_wifi(tc,phone):print(f"BUKAN WIFI {tc}");return jsonify({"status":"ignored"}),200
         else:
             if tcl in ["halo","hai","hi","halo kak"]:
-                reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Ada yang bisa ARA bantu? Ketik *menu* / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
+                CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Ada yang bisa ARA bantu? Ketik *menu* / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
             else:reply=tanya_ai(phone,tc)
         if reply:
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);print(f"OUT {reply}")
