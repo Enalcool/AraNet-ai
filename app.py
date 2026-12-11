@@ -21,7 +21,7 @@ LEARN_FILE = "wifi_learning.json"
 WIFI_KEYWORDS = [
     "wifi","internet","lemot","lambat","lelet","buffering","lag","ping",
     "los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","tersambung",
-    "password","sandi","ssid","nama wifi","paswot","paswod","pasword","huawei","5v5","hg8245","hg8145","zte","fiberhome","5g",
+    "password","sandi","ssid","nama wifi","paswot","paswod","pasword","paswor","passwor","huawei","5v5","hg8245","hg8145","zte","fiberhome","5g",
     "paket","mbps","kecepatan","promo","harga","pasang","daftar","langganan",
     "gangguan","putus","mati","tidak ada internet","hilang","rusak","error","lampu",
     "pindah","coverage","area","alamat","foto rumah","shareloc","teknisi","aranet","id pelanggan"
@@ -93,7 +93,7 @@ def get_kategori(pesan):
     p=pesan.lower()
     if is_pasang_baru(p): return "PASANG_BARU"
     if any(k in p for k in BILLING_KEYWORDS): return "TAGIHAN"
-    if "paswot" in p or "password" in p: return "GANTI_PASSWORD"
+    if "paswot" in p or "password" in p or "paswor" in p or "pasword" in p: return "GANTI_PASSWORD"
     if "los" in p or "merah" in p or "lampu" in p: return "LOS_MERAH"
     if "lemot" in p or "gangguan" in p or "koneksi" in p: return "GANGGUAN_LEMOT"
     return "WIFI_UMUM"
@@ -203,7 +203,6 @@ def tanya_ai(phone, pesan_customer):
         CHAT_STATE[phone] = ""
         return get_tagihan_guide(nama)
 
-    # === V25: PILIHAN MODEM CUMA Huawei / Merek lain ===
     if state == "awaiting_modem_type":
         p_clean = pc.strip()
         if is_huawei_fuzzy(pc) and "bukan" not in pc and "merek lain" not in pc and "zte" not in pc and "fiberhome" not in pc:
@@ -225,7 +224,7 @@ Ketik salah satu saja Kak:
 - *Merek lain*{DISCLAIMER}"""
 
     if is_non_huawei_fuzzy(pc):
-        if any(k in pc for k in ["paswot","password","caranya","cara","gimana","bagaimana","ganti"]):
+        if any(k in pc for k in ["paswot","password","paswor","pasword","caranya","cara","gimana","bagaimana","ganti"]):
             typo_note = ""
             if re.search(r"buka\s+hu?a?w?a?i?", pc):
                 typo_note = f'(Oke Kak, "{original_text}" maksudnya *bukan Huawei* ya Kak? 😉)\n\n'
@@ -240,7 +239,8 @@ Ketik salah satu saja Kak:
         if len(pc) < 25:
             return f"Oke Kak {nama} 👍\nCoba cabut adaptor modem 10 detik lalu colok lagi ya, tunggu 2 menit sampai lampu hijau semua.\nSudah normal kembali Kak?{DISCLAIMER}"
 
-    if "paswot" in pc or "password" in pc or "pasword" in pc or "ganti sandi" in pc or "ganti nama wifi" in pc or "ganti pw" in pc:
+    # V26: tambah paswor, passwor, ganti pas, cara ganti
+    if "paswot" in pc or "password" in pc or "pasword" in pc or "paswor" in pc or "passwor" in pc or "ganti sandi" in pc or "ganti nama wifi" in pc or "ganti pw" in pc or "ganti pas" in pc or ("ganti" in pc and ("wifi" in pc or "pas" in pc or "sandi" in pc or "password" in pc or "paswor" in pc)) or ("cara" in pc and "ganti" in pc):
         if is_huawei_fuzzy(pc):
             typo_note = ""
             if "huawai" in pc or "huwawai" in pc: typo_note = f'(Maksud Kak "{original_text}" itu *Huawei* ya Kak? 😉)\n\n'
@@ -273,7 +273,7 @@ Ketik *Huawei* atau *Merek lain* ya Kak, biar ARA jelasin sesuai modemnya 🙏{D
         if "buka" in pc or "merek lain" in pc: typo_note = f'(Oke Kak, "{original_text}" itu *selain Huawei* ya 😉)\n\n'
         CHAT_STATE[phone] = ""
         last_msgs = " ".join([m.get("content","").lower() for m in riwayat[-4:]])
-        if "password" in last_msgs or "paswot" in last_msgs or "modem" in last_msgs:
+        if "password" in last_msgs or "paswot" in last_msgs or "paswor" in last_msgs or "modem" in last_msgs:
             return get_non_huawei_guide(nama, typo_note)
         else:
             CHAT_STATE[phone] = "awaiting_modem_type"
@@ -315,7 +315,7 @@ Riwayat: {riwayat[-2:]}
         return f"Baik Kak {nama}, saya ARA AI masih belajar 🙏 Bisa kirim ID Pelanggan + foto modemnya Kak?{DISCLAIMER}"
 
 @app.route('/')
-def home(): return f"AraNet V25 - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
+def home(): return f"AraNet V26 - Admin Mode Aktif {len(ADMIN_MODE)} nomor - {len(load_learning())} belajar"
 @app.route('/learning')
 def lihat_belajar(): return jsonify({"total": len(load_learning()), "data": load_learning()[-20:]})
 @app.route('/admin-mode')
