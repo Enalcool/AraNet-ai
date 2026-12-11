@@ -192,7 +192,7 @@ def tanya_ai(phone,pesan):
         if "lemot" in pc:return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
         return jawab(f"Baik Kak {nama}, ada yang bisa ARA bantu soal wifi Kak? Ketik *menu* ya 🙏{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V40 MenuRapi - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V41 Menu4 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
@@ -227,13 +227,13 @@ def webhook():
         if img:reply=tanya_gambar(phone,img,cap or tc)
         elif not is_wifi(tc,phone):print(f"BUKAN WIFI {tc}");return jsonify({"status":"ignored"}),200
         elif tcl in ["menu","start","ara","0","kembali"]:
-            CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau Informasi apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Harga\n5️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
+            CHAT_STATE[phone]="";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
         elif tcl in ["1","2","3","4","5"]:
             if tcl=="1":CHAT_STATE[phone]="";reply=guide_tagihan(NAMA_CUSTOMER.get(phone,""))
             elif tcl=="2":CHAT_STATE[phone]="awaiting_los_answer";reply=f"Siap Kak, ada lampu merah LOS tidak? 🔴 Ketik *tdk ada* / *ada merah* ya{DISCLAIMER}"
-            elif tcl in ["3","4"]:reply=guide_pasang(NAMA_CUSTOMER.get(phone,""))
+            elif tcl=="3":reply=guide_pasang(NAMA_CUSTOMER.get(phone,""))
             else:set_admin_mode(phone);reply=f"Oke Kak, bicara Admin langsung ya. ARA diam sampai 00.00 🙏"
-            if tcl!="5":simpan(phone,tc,reply)
+            if tcl not in ["4","5"]:simpan(phone,tc,reply)
         else:
             if tcl in ["halo","hai","hi","halo kak"]:
                 reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Ada yang bisa ARA bantu? Ketik *menu* / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
