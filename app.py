@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify
 from groq import Groq
-import requests, os, re, json
+import requests, os, re, json, base64
 from datetime import datetime, timedelta
 from difflib import get_close_matches
 app = Flask(__name__)
@@ -8,16 +8,16 @@ GROQ_KEY=os.environ.get("GROQ_API_KEY","").strip()
 client=Groq(api_key=GROQ_KEY) if GROQ_KEY else None
 API_CO_KEY=os.environ.get("API_CO_ID_KEY","").strip()
 TAVILY_KEY=os.environ.get("TAVILY_API_KEY","").strip()
-VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-4-scout-17b-16e-instruct").strip()
+VISION_MODEL=os.environ.get("VISION_MODEL","meta-llama/llama-3.2-11b-vision-preview").strip()
 CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
-WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","alamat","shareloc","teknisi","aranet","id pelanggan","foto"]
+WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","alamat","shareloc","teknisi","aranet","id pelanggan","foto"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
 DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
 def is_admin_mode(p):
     e=ADMIN_MODE.get(p)
-    if not e: return False
-    if datetime.now()>e: del ADMIN_MODE[p];return False
+    if not e:return False
+    if datetime.now()>e:del ADMIN_MODE[p];return False
     return True
 def set_admin_mode(p):
     b=(datetime.now()+timedelta(days=1)).replace(hour=0,minute=0,second=0,microsecond=0);ADMIN_MODE[p]=b;return b
@@ -26,7 +26,7 @@ def is_admin_command(m):
 def simpan(p,u,a):
     try:
         r=CHAT_MEMORY.get(p,[]);r.append({"role":"user","content":u});r.append({"role":"assistant","content":a});CHAT_MEMORY[p]=r[-20:]
-    except: pass
+    except:pass
 def cari_internet(q):
     if TAVILY_KEY:
         try:
@@ -46,6 +46,7 @@ def cari_internet(q):
 def is_huawei(pesan):
     p=pesan.lower()
     if re.search(r"(bukan|buka)\s+hu?a?wa?i?",p):return False
+    if "5v5" in p or "hg8145" in p:return True
     for t in ["huawei","huawai","huwai","hauwei","huwaei","hawuei","huawe","huwawai"]:
         if t in p and "bukan" not in p:return True
     for w in re.findall(r"[a-z0-9]+",p):
@@ -84,7 +85,7 @@ def is_wifi(pesan,phone=None):
     p=pesan.lower()
     if is_pasang(p):return True
     if is_huawei(p) or is_non_huawei(p):return True
-    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah"]:return True
+    if p.strip() in ["halo","hai","hi","halo kak","menu","1","2","3","4","5","admin","merah","huawei","bukan huawei","huawai","bukan","merek lain","pasang wifi","mau pasang","tdk ada","tidak ada","ga ada","gak ada","tidak","tdk","ada merah","5v5"]:return True
     if any(k in p for k in WIFI+BILL):return True
     if phone and CHAT_MEMORY.get(phone):return True
     if CHAT_STATE.get(phone):return True
@@ -102,22 +103,38 @@ def guide_tagihan(n):
     return f"Siap Kak {n}, link tagihan 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
 def tanya_gambar(phone,img,cap=""):
     nama=NAMA_CUSTOMER.get(phone,"");riw=CHAT_MEMORY.get(phone,[]);state=CHAT_STATE.get(phone,"")
-    prompt=f"Kamu ARA AraNet. Lihat gambar. Kalau modem sebut HUAWEI/ZTE/FIBERHOME di baris pertama, sebut lampu LOS merah/hijau. Kalau LOS merah suruh cabut colok 10dtk jgn tekuk kabel kuning. Kalau rumah pasang baru bilang diterima minta shareloc. Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."
-    for model in [VISION_MODEL,"meta-llama/llama-4-scout-17b-16e-instruct","meta-llama/llama-3.2-11b-vision-preview"]:
+    img_data=img
+    try:
+        r=requests.get(img,headers={"Authorization":f"Bearer {API_CO_KEY}"},timeout=20)
+        if r.status_code==200 and len(r.content)>1000:
+            img_data=f"data:image/jpeg;base64,{base64.b64encode(r.content).decode()}";print(f"GAMBAR OK {len(r.content)}")
+        else:print(f"GAMBAR GAGAL {r.status_code} {img[:120]}")
+    except Exception as e:print(f"GAMBAR ERROR {e}")
+    prompt=f"""Kamu ARA AraNet. Lihat gambar modem ini.
+AJARAN PENTING:
+- HUAWEI 5V5 / HG8145V5: Bodi putih kotak, ANTENA TEGAK DI SAMPING kanan/kiri pinggir, tulisan HUAWEI di depan. Kalau antena di samping = HUAWEI 5V5.
+- HUAWEI HG8245: Bodi putih, antena di BELAKANG, tulisan HUAWEI.
+- ZTE: Antena di TENGAH BELAKANG, tulisan ZTE.
+- FIBERHOME: Antena di belakang tengah, tulisan FiberHome.
+Kalau antena di samping tegak, tulis HUAWEI 5V5 di baris pertama.
+Sebut lampu LOS merah/hijau. Kalau LOS merah suruh cabut colok 10dtk jgn tekuk kabel kuning.
+Kalau foto rumah pasang baru bilang diterima minta shareloc.
+Caption:{cap} Riwayat:{riw[-6:]} Jawab santai 4 baris."""
+    for model in [VISION_MODEL,"meta-llama/llama-3.2-11b-vision-preview","meta-llama/llama-3.2-90b-vision-preview","meta-llama/llama-4-scout-17b-16e-instruct"]:
         try:
-            c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img}}]}],temperature=0.3,max_tokens=250)
-            ans=c.choices[0].message.content.strip()
+            c=client.chat.completions.create(model=model,messages=[{"role":"user","content":[{"type":"text","text":prompt},{"type":"image_url","image_url":{"url":img_data}}]}],temperature=0.3,max_tokens=250)
+            ans=c.choices[0].message.content.strip();print(f"VISION OK {model} {ans[:200]}")
             if ans and len(ans)>20:
                 if state=="awaiting_modem_type":
                     low=ans.lower()
                     if "huawei" in low and "zte" not in low:
-                        CHAT_STATE[phone]="";t=guide_huawei(nama,"(Dari fotonya *Huawei* ya 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
+                        CHAT_STATE[phone]="";t=guide_huawei(nama,"(Dari fotonya *Huawei 5v5* ya, antenanya di samping itu 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
                     if "zte" in low or "fiberhome" in low:
                         CHAT_STATE[phone]="";t=guide_non(nama,"(Dari fotonya *selain Huawei* ya 😉)\n\n");simpan(phone,cap or "[foto modem]",t);return t
                 if DISCLAIMER.strip() not in ans:ans+=DISCLAIMER
                 simpan(phone,cap or "[foto]",ans);return ans
-        except Exception as e:print(f"VISION {model} {e}")
-    fb=f"Siap Kak {nama}, foto sudah diterima 📸 Itu Huawei atau merek lain Kak? Ketik *Huawei*/*Merek lain* ya, kirim ID juga 🙏{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
+        except Exception as e:print(f"VISION ERROR {model}: {e}")
+    fb=f"Siap Kak {nama}, foto sudah diterima 📸 Itu Huawei atau merek lain Kak? Ketik *Huawei*/*Merek lain* ya{DISCLAIMER}";simpan(phone,cap or "[foto]",fb);return fb
 def tanya_ai(phone,pesan):
     if not client:return None
     nb=cari_nama(pesan)
@@ -161,7 +178,7 @@ def tanya_ai(phone,pesan):
     except Exception as e:
         print(e);return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V30 1xPaste Vision+Internet - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V31 Huawei5v5 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
