@@ -212,7 +212,7 @@ def tanya_ai(phone,pesan):
         if "lemot" in pc:return jawab(f"Baik Kak {nama}, lemot bisa jauh dari modem/gangguan Kak. Cabut adaptor 10dtk ya, ada lampu merah tidak? Masih lemot kirim ID+foto ya{DISCLAIMER}")
         return jawab(f"Baik Kak {nama}, ada yang bisa ARA bantu soal wifi Kak? Ketik *menu* ya 🙏{DISCLAIMER}")
 @app.route('/')
-def home():return f"AraNet V44 FixMenu1 - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
+def home():return f"AraNet V44 DiamGambar - Admin {len(ADMIN_MODE)} - {len(load_learning())} belajar"
 @app.route('/learning')
 def lb():return jsonify({"total":len(load_learning()),"data":load_learning()[-20:]})
 @app.route('/admin-mode')
@@ -244,7 +244,9 @@ def webhook():
             set_admin_mode(phone);CHAT_STATE[phone]="";reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍 Mulai sekarang bicara langsung Admin ya. ARA diam sampai 00.00 malam ini, besok balas lagi. Silakan chat Admin 🙏"
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
         if is_admin_mode(phone):print(f"ADMIN DIAM {phone} {tc}");return jsonify({"status":"admin_mode"}),200
-        if img:reply=tanya_gambar(phone,img,cap or tc)
+        if img:
+            print(f"GAMBAR DIAM {phone} {cap} {img[:80]}")
+            return jsonify({"status":"gambar_diam"}),200
         elif tcl in ["menu","start","ara","0","kembali"]:
             CHAT_STATE[phone]="menu";reply=f"Halo Kak {NAMA_CUSTOMER.get(phone,'')}! Saya ARA AI AraNet 🙏\nMau apa Kak?\n1️⃣ Tagihan\n2️⃣ Gangguan\n3️⃣ Pasang Baru\n4️⃣ Admin\n\nKetik angka / *admin* ya{DISCLAIMER}";simpan(phone,tc,reply)
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
