@@ -119,7 +119,7 @@ def guide_pindah(n):
 def guide_bobol(n):
     return f"Siap Kak {n}, takut wifi dibobol / di-scan orang lain ya? 😊\n\nGini caranya Kak biar aman:\n\n1. *Ganti password wifi* yang baru, minimal 12 huruf, campur angka, jangan pakai nama / tanggal lahir\n2. *Jangan kasih / foto barcode QR wifi* Kak ke orang, itu sama saja kasih passwordnya\n3. *Jangan share password* ke orang yang tidak perlu\n4. Kalau masih ada yang ikut / bisa scan, ganti lagi passwordnya, yang lama otomatis keluar semua, barcode QR yang lama juga tidak berlaku lagi\n5. Pakai *WPA2 / WPA3* saja, jangan yang open / tanpa password\n\nMau ARA pandu ganti passwordnya Kak?\nModemnya *Huawei* atau *merek lain* Kak? Ketik *Huawei/Merek lain* ya, nanti ARA kasih caranya step by step{DISCLAIMER}"
 def guide_tagihan(n):
-    return f"Siap Kak {n}, link tagihan 📄\nhttps://wiku.app/member/223825251\nLogin ID & Password ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
+    return f"Siap Kak {n}, cek pembayaran wifi Kakak di sini ya 📄\nhttps://wiku.app/member/223825251\nDi sini bisa lihat tagihan dan status pembayaran Kakak ya.\nLogin pakai ID & Password Kakak ya. Sudah bayar abaikan ya 🙏\nMau Admin? Ketik *admin*{DISCLAIMER}"
 def tanya_gambar(phone,img,cap=""):
     nama=NAMA_CUSTOMER.get(phone,"");riw=CHAT_MEMORY.get(phone,[]);state=CHAT_STATE.get(phone,"")
     img_data=img
@@ -156,8 +156,8 @@ def tanya_ai(phone,pesan):
     if "bobol" in pc or "dicuri" in pc or "jebol" in pc or "scan" in pc or "barcode" in pc or "qr" in pc:
         CHAT_STATE[phone]="awaiting_modem_type";return jawab(guide_bobol(nama))
     if "pindah" in pc or "pemindahan" in pc:CHAT_STATE[phone]="";return jawab(guide_pindah(nama))
-    if is_pasang(pc):CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if is_bill(pesan):CHAT_STATE[phone]="";return jawab(guide_tagihan(nama))
+    if is_pasang(pc):CHAT_STATE[phone]="";return jawab(guide_pasang(nama))
     if state=="awaiting_modem_type":
         if "samping" in pc:
             CHAT_STATE[phone]="";return jawab(guide_huawei(nama,"(Oke Kak, antena samping itu *Huawei* ya 😉)\n\n"))
