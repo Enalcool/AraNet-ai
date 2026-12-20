@@ -13,7 +13,7 @@ CHAT_MEMORY={};NAMA_CUSTOMER={};CHAT_STATE={};ADMIN_MODE={}
 LEARN_FILE="wifi_learning.json"
 WIFI=["wifi","internet","lemot","lambat","lelet","buffering","lag","ping","los","pon","merah","modem","router","sinyal","jaringan","konek","koneksi","password","sandi","ssid","paswot","paswod","pasword","paswor","passwor","huawei","hg8245","hg8145","zte","fiberhome","5g","5v5","paket","mbps","promo","harga","pasang","daftar","langganan","gangguan","putus","mati","error","lampu","coverage","area","teknisi","aranet","id pelanggan","foto","antena","samping","parekaju","tampa","tercover","pindah","pemindahan","bobol","dibobol","curi","dicuri","jebol","scan","barcode","qr","numapang","tetangga"]
 BILL=["tagihan","bayar","wiku","bill","lunas","jatuh tempo","pembayaran"]
-DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, jika ada yang kurang sesuai bisa langsung tanyakan ke Admin ya_ 🙏"
+DISCLAIMER="\n\n🤖 _ARA AI masih dalam proses belajar, ketik *admin* jika ingin bicara dengan Admin ya_ 🙏"
 def is_admin_mode(p):
     e=ADMIN_MODE.get(p)
     if not e:return False
@@ -241,7 +241,7 @@ def webhook():
             CHAT_STATE[phone]="";reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')}, ARA lanjut ya 🙏 Ada yang bisa dibantu?{DISCLAIMER}";simpan(phone,tc,reply)
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
         if is_admin_command(tc):
-            set_admin_mode(phone);CHAT_STATE[phone]="";reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍 Mulai sekarang bicara langsung Admin ya. ARA diam sampai 00.00 malam ini, besok balas lagi. Silakan chat Admin 🙏"
+            set_admin_mode(phone);CHAT_STATE[phone]="";reply=f"Oke Kak {NAMA_CUSTOMER.get(phone,'')} 👍 Mulai sekarang bicara langsung Admin ya.  🙏\nKetik *lanjut ai* jika ingin bantuan Ara AI lagi ya"
             requests.post("https://chat.api.co.id/api/v1/public/messages/send",headers={"Authorization":f"Bearer {API_CO_KEY}","Content-Type":"application/json"},json={"phone_number":phone,"channel":"whatsapp","message_type":"text","content":reply},timeout=20);return jsonify({"status":"ok"}),200
         if is_admin_mode(phone):print(f"ADMIN DIAM {phone} {tc}");return jsonify({"status":"admin_mode"}),200
         if img:
